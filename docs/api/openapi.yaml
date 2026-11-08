@@ -1,0 +1,2291 @@
+openapi: 3.1.0
+info:
+  title: SkillQuest API
+  version: 0.1.0
+  summary: Personalized learning roadmaps that close employee skill gaps for a target role.
+  description: |
+    REST API for SkillQuest. All paths below are relative to the `/api` prefix.
+
+    **Authentication.** Call `POST /auth/login` to get a JWT, then send it on every other
+    request as `Authorization: Bearer <token>`. Tokens expire after `expires_in` seconds
+    (3600 by default). `GET /health`, `POST /auth/login`, `GET /openapi.yaml` and `GET /docs`
+    need no token.
+
+    **Roles.** Every account has one role: `employee`, `manager` or `admin`.
+    - An employee reads and changes only their own data.
+    - A manager reads the data of their direct reports but cannot change it, and reviews
+      escalations raised by their direct reports.
+    - An admin imports CSV data, reads prompt versions and the audit summary, and reviews
+      every escalation.
+
+    When a caller asks for another employee's data they may not see, an employee gets
+    `404 NOT_FOUND` (missing and not-yours look the same) and a manager or admin gets
+    `403 FORBIDDEN`.
+
+    **Rate limits.** Each signed-in user may make 60 authenticated requests per minute.
+    Login is limited to 5 failed attempts per email address in 15 minutes. Both return
+    `429 RATE_LIMITED` with a `Retry-After` header in seconds.
+
+    **Request bodies.** JSON bodies must be sent with `Content-Type: application/json`,
+    must be 100 KB or smaller, and reject unknown fields. Types are strict: a number sent
+    as a string is rejected. HTML tags are stripped from free-text fields.
+
+    **Errors.** Every error uses one format:
+    `{"error": {"code", "message", "field", "request_id"}}`. `field` names the request
+    field that caused the error, or is null. `request_id` matches the `X-Request-ID`
+    response header and is the value to quote when reporting a problem.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: /api
+security:
+  - bearerAuth: []
+tags:
+  - name: System
+    description: Health check and API documentation.
+  - name: Accounts
+    description: Login and the signed-in user.
+  - name: Catalog
+    description: Skills, roles, role requirements and training courses.
+  - name: Employees
+    description: Profile, skills, self-assessment, career goal, roadmap, progress and badges.
+  - name: Recommendations
+    description: Training recommendations for a target role, and feedback on them.
+  - name: Escalations
+    description: Human review of recommendations by a manager or admin.
+  - name: Admin
+    description: CSV import, prompt versions and the recommendation audit summary.
+paths:
+  /health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      summary: Health check
+      description: Reports that the service is running. Anyone may call it; no token is needed.
+      security: []
+      responses:
+        '200':
+          description: The service is up.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /openapi.yaml:
+    get:
+      tags: [System]
+      operationId: getOpenApiSpec
+      summary: This API specification
+      description: Returns this OpenAPI document as YAML. Anyone may call it; no token is needed.
+      security: []
+      responses:
+        '200':
+          description: The OpenAPI document.
+          content:
+            application/yaml:
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /docs:
+    get:
+      tags: [System]
+      operationId: getApiDocs
+      summary: Interactive API documentation
+      description: >-
+        Returns an HTML page that renders this specification with Swagger UI. Anyone may call
+        it; no token is needed.
+      security: []
+      responses:
+        '200':
+          description: The documentation page.
+          content:
+            text/html:
+              schema:
+                type: string
+  /auth/login:
+    post:
+      tags: [Accounts]
+      operationId: login
+      summary: Log in
+      description: >-
+        Exchanges an email address and password for a bearer token. Anyone may call it; no
+        token is needed. The email is matched case-insensitively. After 5 failed attempts for
+        the same email within 15 minutes, further attempts return 429 until the window passes.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: ana@skillquest.test
+              password: correct-horse-battery
+      responses:
+        '200':
+          description: Logged in.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              example:
+                token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIiwicm9sZSI6ImVtcGxveWVlIn0.signature
+                expires_in: 3600
+                role: employee
+                employee_id: 1
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /me:
+    get:
+      tags: [Accounts]
+      operationId: getMe
+      summary: The signed-in user
+      description: Returns the account behind the token. Any signed-in user may call it.
+      responses:
+        '200':
+          description: The signed-in user.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+              example:
+                employee_id: 1
+                name: Ana Lopez
+                role: employee
+                career_goal_role_id: 2
+                assessed_at: '2026-11-08T17:27:44Z'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /skills:
+    get:
+      tags: [Catalog]
+      operationId: listSkills
+      summary: List skills
+      description: Every skill in the catalog, ordered by category then name. Any signed-in user may call it.
+      responses:
+        '200':
+          description: The skill catalog.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillList'
+              example:
+                skills:
+                  - id: 22
+                    name: Agile Practices
+                    category: Business
+                  - id: 5
+                    name: SQL
+                    category: Data
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /roles:
+    get:
+      tags: [Catalog]
+      operationId: listRoles
+      summary: List roles
+      description: Every role, ordered by family then level. Any signed-in user may call it.
+      responses:
+        '200':
+          description: The role catalog.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleList'
+              example:
+                roles:
+                  - id: 1
+                    title: Junior Data Analyst
+                    family: Data Analyst
+                    level: 1
+                  - id: 2
+                    title: Data Analyst
+                    family: Data Analyst
+                    level: 2
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /roles/{role_id}/requirements:
+    get:
+      tags: [Catalog]
+      operationId: getRoleRequirements
+      summary: Skills a role requires
+      description: The minimum proficiency and importance of each skill the role requires. Any signed-in user may call it.
+      parameters:
+        - $ref: '#/components/parameters/RoleId'
+      responses:
+        '200':
+          description: The role's requirements.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleRequirements'
+              example:
+                role_id: 1
+                title: Junior Data Analyst
+                required_skills:
+                  - skill_id: 1
+                    name: Python
+                    min_proficiency: 1
+                    importance: 1
+                  - skill_id: 5
+                    name: SQL
+                    min_proficiency: 2
+                    importance: 3
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /training:
+    get:
+      tags: [Catalog]
+      operationId: listTraining
+      summary: List training courses
+      description: >-
+        Every course in the catalog. Used by the reviewer's replace picker. Any signed-in user
+        may call it.
+      responses:
+        '200':
+          description: The course catalog.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainingList'
+              example:
+                training:
+                  - training_id: 1
+                    title: SQL Fundamentals
+                    level: 1
+                    hours: 8
+                    provider: Internal Academy
+                  - training_id: 2
+                    title: Intermediate SQL and Joins
+                    level: 2
+                    hours: 10
+                    provider: Internal Academy
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /employees/{employee_id}/profile:
+    get:
+      tags: [Employees]
+      operationId: getProfile
+      summary: Employee profile
+      description: >-
+        The employee's name, career goal, assessment time and current skills. The employee may
+        read their own profile and their manager may read it. Another employee gets 404; any
+        other manager or an admin gets 403.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      responses:
+        '200':
+          description: The profile.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+              examples:
+                profile:
+                  $ref: '#/components/examples/ProfileExample'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /employees/{employee_id}/skills:
+    put:
+      tags: [Employees]
+      operationId: replaceSkills
+      summary: Replace the employee's skills
+      description: >-
+        Replaces the whole skill list with the ratings sent. Only the employee may call it for
+        themselves. Their manager gets 403; anyone else gets 404. A skill_id listed twice
+        returns 409; an unknown skill_id returns 400.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkillsUpdateRequest'
+            example:
+              skills:
+                - skill_id: 5
+                  proficiency: 3
+                - skill_id: 6
+                  proficiency: 2
+      responses:
+        '200':
+          description: The updated profile.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+              examples:
+                profile:
+                  $ref: '#/components/examples/ProfileExample'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /employees/{employee_id}/assessment:
+    post:
+      tags: [Employees]
+      operationId: submitAssessment
+      summary: Submit the self-assessment
+      description: >-
+        Records the self-assessment answers as the employee's starting skill profile and sets
+        assessed_at. Only the employee may call it for themselves. Their manager gets 403;
+        anyone else gets 404. A skill_id listed twice returns 409; an unknown skill_id returns 400.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssessmentRequest'
+            example:
+              answers:
+                - skill_id: 5
+                  proficiency: 1
+                - skill_id: 6
+                  proficiency: 2
+      responses:
+        '200':
+          description: The updated profile.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+              examples:
+                profile:
+                  $ref: '#/components/examples/ProfileExample'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /employees/{employee_id}/career-goal:
+    put:
+      tags: [Employees]
+      operationId: setCareerGoal
+      summary: Set the career goal
+      description: >-
+        Sets the role the employee is working towards. Only the employee may call it for
+        themselves. Their manager gets 403; anyone else gets 404. An unknown role_id returns
+        404 with field role_id.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CareerGoalRequest'
+            example:
+              role_id: 2
+      responses:
+        '200':
+          description: The updated profile.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+              examples:
+                profile:
+                  $ref: '#/components/examples/ProfileExample'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /employees/{employee_id}/roadmap:
+    get:
+      tags: [Employees]
+      operationId: getRoadmap
+      summary: Learning roadmap
+      description: >-
+        The courses from the employee's active recommendation set with their status and
+        milestone. Before any recommendation exists, items is empty and source and
+        recommendation_id are null. The employee may read their own roadmap and their manager
+        may read it. Another employee gets 404; any other manager or an admin gets 403.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      responses:
+        '200':
+          description: The roadmap.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Roadmap'
+              example:
+                target_role_id: 2
+                progress_pct: 33.3
+                source: model
+                recommendation_id: 35a49929-0b76-4ce5-8de9-43866a775941
+                updated_by_reviewer: false
+                items:
+                  - training_id: 1
+                    title: SQL Fundamentals
+                    priority: 1
+                    status: completed
+                    milestone: Foundations
+                    reason: Builds SQL quickly.
+                  - training_id: 2
+                    title: Intermediate SQL and Joins
+                    priority: 2
+                    status: in_progress
+                    milestone: Foundations
+                    reason: Closes the SQL gap for Data Analyst.
+                  - training_id: 8
+                    title: TypeScript in Practice
+                    priority: 3
+                    status: not_started
+                    milestone: Intermediate
+                    reason: Builds TypeScript to the level the role needs.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /employees/{employee_id}/progress:
+    post:
+      tags: [Employees]
+      operationId: recordProgress
+      summary: Record progress on a roadmap course
+      description: >-
+        Marks a roadmap course as in progress or completed. Completing a course raises the
+        employee's skills to the levels it teaches and may award badges. Only the employee may
+        call it for themselves. Their manager gets 403; anyone else gets 404. A course that is
+        not on the roadmap returns 404 with field training_id. Moving a completed course back
+        to in_progress returns 409.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgressRequest'
+            example:
+              training_id: 1
+              status: completed
+      responses:
+        '200':
+          description: The new progress and any badges earned by this change.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressResult'
+              example:
+                progress_pct: 10.0
+                badges_earned:
+                  - First Course Complete
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /employees/{employee_id}/badges:
+    get:
+      tags: [Employees]
+      operationId: listBadges
+      summary: Earned badges
+      description: >-
+        Badges the employee has earned, oldest first. The employee may read their own badges
+        and their manager may read them. Another employee gets 404; any other manager or an
+        admin gets 403.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      responses:
+        '200':
+          description: The earned badges.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadgeList'
+              example:
+                badges:
+                  - badge_id: 1
+                    name: First Course Complete
+                    description: Completed your first course.
+                    earned_on: '2026-11-08'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /recommendations:
+    post:
+      tags: [Recommendations]
+      operationId: createRecommendation
+      summary: Recommend training for a target role
+      description: >-
+        Analyses the employee's skill gaps for the target role and returns ranked courses. The
+        model ranks the courses when it is available; otherwise rule-based ranking is used.
+        The result becomes the employee's active roadmap and the target role becomes their
+        career goal. Any signed-in user may call it, but only for themselves: an employee_id
+        other than the caller's returns 404 with field employee_id. An unknown target_role_id
+        returns 404 with field target_role_id. An employee with no skills on file (no
+        self-assessment yet) gets 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecommendationRequest'
+            example:
+              employee_id: 1
+              target_role_id: 2
+      responses:
+        '200':
+          description: The recommendation set.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationSet'
+              examples:
+                model:
+                  $ref: '#/components/examples/RecommendationSetExample'
+                ruleBased:
+                  summary: Rule-based fallback
+                  value:
+                    recommendation_id: 0b7f3c1e-5d2a-4c8e-9a61-2f4b8d0c7e13
+                    source: rule_based
+                    model_version: null
+                    confidence: null
+                    escalation_suggested: false
+                    message: null
+                    gaps:
+                      - skill_id: 5
+                        name: SQL
+                        current: 1
+                        required: 2
+                        gap: 1
+                        matched: true
+                    recommendations:
+                      - training_id: 2
+                        title: Intermediate SQL and Joins
+                        priority: 1
+                        reason: Closes the SQL gap for Data Analyst.
+                noGaps:
+                  summary: No gaps for this role
+                  value:
+                    recommendation_id: 9e2d4a7b-1c3f-4b5e-8d6a-7f0c2b9e4a11
+                    source: rule_based
+                    model_version: null
+                    confidence: null
+                    escalation_suggested: false
+                    message: No skill gaps for this role.
+                    gaps: []
+                    recommendations: []
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /recommendations/{recommendation_id}:
+    get:
+      tags: [Recommendations]
+      operationId: getRecommendation
+      summary: Get a recommendation set
+      description: >-
+        Returns a stored recommendation set. The employee it belongs to may read it and their
+        manager may read it. Another employee gets 404; any other manager or an admin gets 403.
+      parameters:
+        - $ref: '#/components/parameters/RecommendationId'
+      responses:
+        '200':
+          description: The recommendation set.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationSet'
+              examples:
+                model:
+                  $ref: '#/components/examples/RecommendationSetExample'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /recommendations/{recommendation_id}/feedback:
+    post:
+      tags: [Recommendations]
+      operationId: postFeedback
+      summary: Give feedback on a recommended course
+      description: >-
+        Records a feedback event for one course in the set. Repeating the same event is
+        accepted and ignored. Only the employee the set belongs to may call it; anyone else
+        gets 404. A course that is not in the set returns 400 with field training_id.
+      parameters:
+        - $ref: '#/components/parameters/RecommendationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackRequest'
+            example:
+              training_id: 12
+              event: helpful
+      responses:
+        '202':
+          description: Feedback accepted.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackAccepted'
+              example:
+                accepted: true
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /recommendations/{recommendation_id}/escalate:
+    post:
+      tags: [Escalations]
+      operationId: escalateRecommendation
+      summary: Ask for a human review
+      description: >-
+        Opens an escalation so the employee's manager or an admin reviews the recommendation.
+        Only the employee the set belongs to may call it; anyone else gets 404. Only one
+        escalation can be open per recommendation; a second returns 409.
+      parameters:
+        - $ref: '#/components/parameters/RecommendationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EscalateRequest'
+            example:
+              reason: employee_request
+              comment: I would prefer shorter courses.
+      responses:
+        '201':
+          description: Escalation opened.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EscalationCreated'
+              example:
+                escalation_id: 1
+                status: open
+                created_at: '2026-11-08T17:27:52Z'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /escalations:
+    get:
+      tags: [Escalations]
+      operationId: listEscalations
+      summary: Review queue
+      description: >-
+        Escalations with the given status, oldest first, one page at a time. Managers and
+        admins only; employees get 403. A manager sees escalations raised by their direct
+        reports; an admin sees every escalation.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Which escalations to list.
+          schema:
+            type: string
+            enum: [open, resolved]
+            default: open
+        - name: page
+          in: query
+          required: false
+          description: Page number, starting at 1.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10000
+            default: 1
+        - name: page_size
+          in: query
+          required: false
+          description: Items per page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: One page of escalations.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EscalationPage'
+              example:
+                page: 1
+                page_size: 20
+                total: 1
+                items:
+                  - escalation_id: 1
+                    recommendation_id: 35a49929-0b76-4ce5-8de9-43866a775941
+                    employee_id: 1
+                    employee_name: Ana Lopez
+                    reason: employee_request
+                    comment: I would prefer shorter courses.
+                    status: open
+                    decision: null
+                    training_ids: []
+                    note: null
+                    resolved_by: null
+                    created_at: '2026-11-08T17:27:52Z'
+                    resolved_at: null
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /escalations/{escalation_id}:
+    get:
+      tags: [Escalations]
+      operationId: getEscalation
+      summary: Escalation detail
+      description: >-
+        The escalation with the employee's skill gaps and the recommendation under review.
+        Managers and admins only; employees get 403. A manager may open only escalations raised
+        by their direct reports (others return 403); an admin may open any.
+      parameters:
+        - $ref: '#/components/parameters/EscalationId'
+      responses:
+        '200':
+          description: The escalation and its recommendation set.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EscalationDetail'
+              example:
+                escalation_id: 1
+                recommendation_id: 35a49929-0b76-4ce5-8de9-43866a775941
+                employee_id: 1
+                employee_name: Ana Lopez
+                reason: employee_request
+                comment: I would prefer shorter courses.
+                status: open
+                decision: null
+                training_ids: []
+                note: null
+                resolved_by: null
+                created_at: '2026-11-08T17:27:52Z'
+                resolved_at: null
+                recommendation:
+                  recommendation_id: 35a49929-0b76-4ce5-8de9-43866a775941
+                  source: model
+                  model_version: ranker-2026-10
+                  confidence: 0.5
+                  escalation_suggested: true
+                  message: null
+                  gaps:
+                    - skill_id: 5
+                      name: SQL
+                      current: 1
+                      required: 3
+                      gap: 2
+                      matched: true
+                    - skill_id: 25
+                      name: Negotiation
+                      current: 0
+                      required: 2
+                      gap: 2
+                      matched: false
+                  recommendations:
+                    - training_id: 1
+                      title: SQL Fundamentals
+                      priority: 1
+                      reason: Builds SQL quickly.
+                    - training_id: 2
+                      title: Intermediate SQL and Joins
+                      priority: 2
+                      reason: Closes the SQL gap for Data Analyst.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      tags: [Escalations]
+      operationId: resolveEscalation
+      summary: Resolve an escalation
+      description: >-
+        Closes an open escalation. `approve` keeps the recommended courses (training_ids in the
+        body is ignored). `replace` needs one to ten distinct catalog courses; they become a new
+        recommendation set with source reviewer and the employee's active roadmap, and the note
+        is shown as the reason of the first course. Managers and admins only; employees get
+        403. A manager may resolve only escalations raised by their direct reports (others
+        return 403); an admin may resolve any. An escalation that is already resolved returns 409.
+      parameters:
+        - $ref: '#/components/parameters/EscalationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveRequest'
+            examples:
+              approve:
+                summary: Keep the recommended courses
+                value:
+                  decision: approve
+              replace:
+                summary: Replace with the reviewer's courses
+                value:
+                  decision: replace
+                  training_ids: [1, 2]
+                  note: Start with the SQL basics.
+      responses:
+        '200':
+          description: The resolved escalation.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EscalationResolution'
+              example:
+                escalation_id: 1
+                status: resolved
+                resolved_by: 2
+                resolved_at: '2026-11-08T17:40:10Z'
+                training_ids: [1, 2]
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/import:
+    post:
+      tags: [Admin]
+      operationId: importCsv
+      summary: Import a CSV file
+      description: |
+        Imports employee skills or role requirements exported from an HR system. Admins only;
+        other roles get 403.
+
+        - `type=skills` needs the columns `employee_id,skill_id,proficiency`; each row creates
+          or updates one employee skill.
+        - `type=requirements` needs the columns `role_id,skill_id,min_proficiency`; each row
+          creates or replaces one role requirement.
+
+        The file must be a UTF-8 `.csv` of 1 MB or less. A missing column rejects the whole
+        file with 400 and imports nothing. Otherwise valid rows are imported and invalid rows
+        are reported in `errors` (at most 100 are listed; `rows_rejected` is the full count).
+        Row numbers count the header as row 1.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportRequest'
+            encoding:
+              file:
+                contentType: text/csv, application/csv, application/vnd.ms-excel, text/plain
+      responses:
+        '200':
+          description: Import finished.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResult'
+              example:
+                rows_imported: 1
+                rows_rejected: 1
+                errors:
+                  - row: 3
+                    message: unknown skill_id 999
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/prompts:
+    get:
+      tags: [Admin]
+      operationId: listPromptVersions
+      summary: Prompt versions
+      description: >-
+        Every ranking prompt version with its evaluation results, oldest first. Admins only;
+        other roles get 403.
+      responses:
+        '200':
+          description: The prompt versions.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PromptVersionList'
+              example:
+                versions:
+                  - version: v1
+                    top3_accuracy: null
+                    fairness_passed: null
+                    approved: true
+                    active: true
+                    created_at: '2026-11-08T17:27:50Z'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /admin/audit:
+    get:
+      tags: [Admin]
+      operationId: getAuditSummary
+      summary: Recommendation audit summary
+      description: >-
+        Counts of recommendation requests grouped by target role and source, with average gap
+        count and average confidence. Holds no personal data. Admins only; other roles get 403.
+      responses:
+        '200':
+          description: The audit summary.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditSummary'
+              example:
+                summary:
+                  - role: Data Analyst
+                    source: model
+                    requests: 12
+                    avg_gaps: 3.5
+                    avg_confidence: 0.833
+                  - role: Data Analyst
+                    source: rule_based
+                    requests: 2
+                    avg_gaps: 4.0
+                    avg_confidence: null
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        HS256 JWT from POST /auth/login. Claims: sub (employee id), role, iat, exp.
+        Send as `Authorization: Bearer <token>`.
+  parameters:
+    EmployeeId:
+      name: employee_id
+      in: path
+      required: true
+      description: Employee ID.
+      schema:
+        type: integer
+        minimum: 1
+    RoleId:
+      name: role_id
+      in: path
+      required: true
+      description: Role ID.
+      schema:
+        type: integer
+        minimum: 1
+    EscalationId:
+      name: escalation_id
+      in: path
+      required: true
+      description: Escalation ID.
+      schema:
+        type: integer
+        minimum: 1
+    RecommendationId:
+      name: recommendation_id
+      in: path
+      required: true
+      description: Recommendation set ID (a UUID).
+      schema:
+        type: string
+        format: uuid
+  headers:
+    RequestId:
+      description: Short ID of this request. The same value appears in error bodies as request_id.
+      schema:
+        type: string
+        example: '16993056'
+    RetryAfter:
+      description: Seconds to wait before trying again.
+      schema:
+        type: integer
+        minimum: 1
+  responses:
+    ValidationError:
+      description: >-
+        VALIDATION_ERROR. The body, a field or a query parameter is invalid, or the JSON could
+        not be parsed. `field` names the offending field when there is one.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Unknown field.
+              field: nickname
+              request_id: '16993056'
+    Unauthenticated:
+      description: UNAUTHENTICATED. The bearer token is missing, invalid or expired.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: UNAUTHENTICATED
+              message: Log in to continue.
+              field: null
+              request_id: '3f9a1c22'
+    InvalidCredentials:
+      description: INVALID_CREDENTIALS. The email or password is incorrect.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: INVALID_CREDENTIALS
+              message: Email or password is incorrect.
+              field: null
+              request_id: '7b2e0d41'
+    Forbidden:
+      description: FORBIDDEN. The caller's role or relationship to the employee does not allow this action.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: FORBIDDEN
+              message: Your role does not allow this action.
+              field: null
+              request_id: 'a41c9e07'
+    NotFound:
+      description: >-
+        NOT_FOUND. The resource does not exist, or belongs to someone the caller may not see.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: NOT_FOUND
+              message: Employee not found.
+              field: null
+              request_id: '5d0e8b13'
+    Conflict:
+      description: CONFLICT. The request clashes with the current state of the resource.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: CONFLICT
+              message: This review is already resolved.
+              field: null
+              request_id: '92c4f6aa'
+    PayloadTooLarge:
+      description: PAYLOAD_TOO_LARGE. A JSON body is over 100 KB, or an uploaded file is over 1 MB.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: PAYLOAD_TOO_LARGE
+              message: Request body must be 100 KB or smaller.
+              field: null
+              request_id: '0c7d2e55'
+    UnsupportedMediaType:
+      description: >-
+        UNSUPPORTED_MEDIA_TYPE. A JSON route was called without Content-Type application/json,
+        or an upload is not a UTF-8 .csv file.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: UNSUPPORTED_MEDIA_TYPE
+              message: Content-Type must be application/json.
+              field: null
+              request_id: 'e8a1b390'
+    RateLimited:
+      description: >-
+        RATE_LIMITED. Too many requests (60 per minute per user), or too many failed logins
+        (5 per email in 15 minutes).
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: RATE_LIMITED
+              message: Too many requests. Slow down.
+              field: null
+              request_id: '4be7c0d9'
+    InternalError:
+      description: INTERNAL_ERROR. An unexpected error. Report the request_id if it keeps happening.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: Something went wrong. Report this request ID if it keeps happening.
+              field: null
+              request_id: '1a2b3c4d'
+    ServiceUnavailable:
+      description: SERVICE_UNAVAILABLE. The database is busy. Retry after the given number of seconds.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: SERVICE_UNAVAILABLE
+              message: The database is busy. Try again shortly.
+              field: null
+              request_id: '6f5e4d3c'
+  examples:
+    ProfileExample:
+      summary: A profile after the self-assessment
+      value:
+        id: 1
+        name: Ana Lopez
+        career_goal_role_id: 2
+        assessed_at: '2026-11-08T17:27:44Z'
+        skills:
+          - skill_id: 6
+            name: Data Visualization
+            proficiency: 2
+          - skill_id: 5
+            name: SQL
+            proficiency: 3
+    RecommendationSetExample:
+      summary: A set ranked by the model
+      value:
+        recommendation_id: 35a49929-0b76-4ce5-8de9-43866a775941
+        source: model
+        model_version: ranker-2026-10
+        confidence: 0.5
+        escalation_suggested: true
+        message: null
+        gaps:
+          - skill_id: 5
+            name: SQL
+            current: 1
+            required: 3
+            gap: 2
+            matched: true
+          - skill_id: 25
+            name: Negotiation
+            current: 0
+            required: 2
+            gap: 2
+            matched: false
+        recommendations:
+          - training_id: 1
+            title: SQL Fundamentals
+            priority: 1
+            reason: Builds SQL quickly.
+          - training_id: 2
+            title: Intermediate SQL and Joins
+            priority: 2
+            reason: Closes the SQL gap for Data Analyst.
+          - training_id: 3
+            title: Advanced SQL Performance
+            priority: 3
+            reason: Takes SQL to the level the role needs.
+  schemas:
+    Error:
+      type: object
+      description: The single error format used by every endpoint.
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, field, request_id]
+          properties:
+            code:
+              type: string
+              description: >-
+                Machine-readable error code. A 405 Method Not Allowed response also uses
+                VALIDATION_ERROR.
+              enum:
+                - VALIDATION_ERROR
+                - UNAUTHENTICATED
+                - INVALID_CREDENTIALS
+                - FORBIDDEN
+                - NOT_FOUND
+                - CONFLICT
+                - PAYLOAD_TOO_LARGE
+                - UNSUPPORTED_MEDIA_TYPE
+                - RATE_LIMITED
+                - INTERNAL_ERROR
+                - SERVICE_UNAVAILABLE
+            message:
+              type: string
+              description: Human-readable explanation, safe to show to the user.
+            field:
+              type: [string, 'null']
+              description: The request field that caused the error, in dotted form (for example skills.skill_id), or null.
+            request_id:
+              type: [string, 'null']
+              description: Same value as the X-Request-ID response header.
+      example:
+        error:
+          code: NOT_FOUND
+          message: Role not found.
+          field: role_id
+          request_id: '5d0e8b13'
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ok
+    Role:
+      type: string
+      description: Account role.
+      enum: [employee, manager, admin]
+    Timestamp:
+      type: string
+      format: date-time
+      description: UTC time in the form YYYY-MM-DDTHH:MM:SSZ.
+      example: '2026-11-08T17:27:44Z'
+    Proficiency:
+      type: integer
+      minimum: 1
+      maximum: 5
+      description: Skill level from 1 (beginner) to 5 (expert).
+    Source:
+      type: string
+      description: >-
+        Who produced a recommendation set: `model` (ranked by the ranking model),
+        `rule_based` (deterministic fallback ranking) or `reviewer` (courses chosen by a
+        manager or admin when resolving an escalation).
+      enum: [model, rule_based, reviewer]
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Matched case-insensitively.
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+    LoginResponse:
+      type: object
+      required: [token, expires_in, role, employee_id]
+      properties:
+        token:
+          type: string
+          description: Bearer token (JWT).
+        expires_in:
+          type: integer
+          description: Seconds until the token expires.
+        role:
+          $ref: '#/components/schemas/Role'
+        employee_id:
+          type: integer
+          minimum: 1
+    Me:
+      type: object
+      required: [employee_id, name, role, career_goal_role_id, assessed_at]
+      properties:
+        employee_id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        role:
+          $ref: '#/components/schemas/Role'
+        career_goal_role_id:
+          type: [integer, 'null']
+          description: The role the user is working towards, or null if none is set.
+        assessed_at:
+          type: [string, 'null']
+          format: date-time
+          description: When the self-assessment was submitted, or null if it has not been.
+    Skill:
+      type: object
+      required: [id, name, category]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        category:
+          type: string
+    SkillList:
+      type: object
+      required: [skills]
+      properties:
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/Skill'
+    RoleSummary:
+      type: object
+      required: [id, title, family, level]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        family:
+          type: string
+          description: Job family, for example Data Analyst.
+        level:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: Seniority within the family, 1 (junior) to 4 (lead).
+    RoleList:
+      type: object
+      required: [roles]
+      properties:
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleSummary'
+    RequiredSkill:
+      type: object
+      required: [skill_id, name, min_proficiency, importance]
+      properties:
+        skill_id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        min_proficiency:
+          $ref: '#/components/schemas/Proficiency'
+        importance:
+          type: integer
+          minimum: 1
+          maximum: 3
+          description: 1 (nice to have) to 3 (essential).
+    RoleRequirements:
+      type: object
+      required: [role_id, title, required_skills]
+      properties:
+        role_id:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        required_skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequiredSkill'
+    TrainingCourse:
+      type: object
+      required: [training_id, title, level, hours, provider]
+      properties:
+        training_id:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        level:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Course difficulty.
+        hours:
+          type: integer
+          minimum: 1
+          description: Expected duration in hours.
+        provider:
+          type: string
+    TrainingList:
+      type: object
+      required: [training]
+      properties:
+        training:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrainingCourse'
+    ProfileSkill:
+      type: object
+      required: [skill_id, name, proficiency]
+      properties:
+        skill_id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        proficiency:
+          $ref: '#/components/schemas/Proficiency'
+    Profile:
+      type: object
+      required: [id, name, career_goal_role_id, assessed_at, skills]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          description: Employee ID.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        career_goal_role_id:
+          type: [integer, 'null']
+          description: The role the employee is working towards, or null if none is set.
+        assessed_at:
+          type: [string, 'null']
+          format: date-time
+          description: When the self-assessment was submitted, or null if it has not been.
+        skills:
+          type: array
+          description: Current skills, ordered by skill name.
+          items:
+            $ref: '#/components/schemas/ProfileSkill'
+    SkillRatingInput:
+      type: object
+      additionalProperties: false
+      required: [skill_id, proficiency]
+      properties:
+        skill_id:
+          type: integer
+          minimum: 1
+          description: Must exist in the skill catalog and appear only once in the list.
+        proficiency:
+          $ref: '#/components/schemas/Proficiency'
+    SkillsUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [skills]
+      properties:
+        skills:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/SkillRatingInput'
+    AssessmentRequest:
+      type: object
+      additionalProperties: false
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/SkillRatingInput'
+    CareerGoalRequest:
+      type: object
+      additionalProperties: false
+      required: [role_id]
+      properties:
+        role_id:
+          type: integer
+          minimum: 1
+    RecommendationRequest:
+      type: object
+      additionalProperties: false
+      required: [employee_id, target_role_id]
+      properties:
+        employee_id:
+          type: integer
+          minimum: 1
+          description: Must be the caller's own employee ID.
+        target_role_id:
+          type: integer
+          minimum: 1
+    SkillGap:
+      type: object
+      description: One skill where the employee is below the level the target role requires.
+      required: [skill_id, name, current, required, gap, matched]
+      properties:
+        skill_id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        current:
+          type: integer
+          minimum: 0
+          maximum: 5
+          description: The employee's level; 0 when the skill is not on their profile.
+        required:
+          $ref: '#/components/schemas/Proficiency'
+        gap:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: required minus current.
+        matched:
+          type: boolean
+          description: >-
+            False when no course in the catalog reaches the required level, so the gap needs a
+            human reviewer.
+    RecommendationItem:
+      type: object
+      required: [training_id, title, priority, reason]
+      properties:
+        training_id:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        priority:
+          type: integer
+          minimum: 1
+          description: 1 is the course to take first.
+        reason:
+          type: string
+          maxLength: 200
+          description: Plain-language reason the course is recommended.
+    RecommendationSet:
+      type: object
+      description: >-
+        Ranked courses that close the employee's skill gaps for a target role. `source` is
+        `model`, `rule_based` or `reviewer`. `model_version` and `confidence` are null when
+        source is not `model`.
+      required: [recommendation_id, source, model_version, confidence, escalation_suggested, message, gaps, recommendations]
+      properties:
+        recommendation_id:
+          type: string
+          format: uuid
+        source:
+          $ref: '#/components/schemas/Source'
+        model_version:
+          type: [string, 'null']
+          description: Model that ranked the courses. Null when source is not model.
+        confidence:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: >-
+            Share of gaps the recommended courses close if all are completed. Null when source
+            is not model.
+        escalation_suggested:
+          type: boolean
+          description: True when confidence is below 0.40 or any gap is unmatched, so a human review is advised.
+        message:
+          type: [string, 'null']
+          description: >-
+            Explanation shown to the employee when there is something to say, for example
+            "No skill gaps for this role." or that no catalog course covers the gaps.
+        gaps:
+          type: array
+          description: Skill gaps, largest weighted gap first.
+          items:
+            $ref: '#/components/schemas/SkillGap'
+        recommendations:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/RecommendationItem'
+    RoadmapItem:
+      type: object
+      required: [training_id, title, priority, status, milestone, reason]
+      properties:
+        training_id:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        priority:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum: [not_started, in_progress, completed]
+        milestone:
+          type: string
+          enum: [Foundations, Intermediate, Advanced]
+          description: From the course level; 1 and 2 are Foundations, 3 Intermediate, 4 and 5 Advanced.
+        reason:
+          type: string
+          maxLength: 200
+    Roadmap:
+      type: object
+      required: [target_role_id, progress_pct, source, recommendation_id, updated_by_reviewer, items]
+      properties:
+        target_role_id:
+          type: [integer, 'null']
+          description: Role of the active recommendation set, or the career goal when there is no set yet.
+        progress_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Percentage of roadmap courses completed, rounded to one decimal place.
+        source:
+          description: Source of the active recommendation set, or null when there is none.
+          oneOf:
+            - $ref: '#/components/schemas/Source'
+            - type: 'null'
+        recommendation_id:
+          type: [string, 'null']
+          format: uuid
+        updated_by_reviewer:
+          type: boolean
+          description: True when source is reviewer.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoadmapItem'
+    ProgressRequest:
+      type: object
+      additionalProperties: false
+      required: [training_id, status]
+      properties:
+        training_id:
+          type: integer
+          minimum: 1
+          description: A course on the employee's roadmap.
+        status:
+          type: string
+          enum: [in_progress, completed]
+    ProgressResult:
+      type: object
+      required: [progress_pct, badges_earned]
+      properties:
+        progress_pct:
+          type: number
+          minimum: 0
+          maximum: 100
+        badges_earned:
+          type: array
+          description: Names of badges newly earned by this update.
+          items:
+            type: string
+    Badge:
+      type: object
+      required: [badge_id, name, description, earned_on]
+      properties:
+        badge_id:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        description:
+          type: string
+        earned_on:
+          type: string
+          format: date
+    BadgeList:
+      type: object
+      required: [badges]
+      properties:
+        badges:
+          type: array
+          items:
+            $ref: '#/components/schemas/Badge'
+    FeedbackRequest:
+      type: object
+      additionalProperties: false
+      required: [training_id, event]
+      properties:
+        training_id:
+          type: integer
+          minimum: 1
+          description: A course in the recommendation set.
+        event:
+          type: string
+          enum: [helpful, not_helpful, dismissed, completed]
+    FeedbackAccepted:
+      type: object
+      required: [accepted]
+      properties:
+        accepted:
+          type: boolean
+          const: true
+    EscalationReason:
+      type: string
+      enum: [low_confidence, no_matching_training, employee_request]
+    EscalateRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          $ref: '#/components/schemas/EscalationReason'
+        comment:
+          type: [string, 'null']
+          maxLength: 500
+          description: Optional note for the reviewer. HTML tags are removed; an empty result is stored as null.
+    EscalationCreated:
+      type: object
+      required: [escalation_id, status, created_at]
+      properties:
+        escalation_id:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          const: open
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    Escalation:
+      type: object
+      required: [escalation_id, recommendation_id, employee_id, employee_name, reason, comment, status, decision,
+                 training_ids, note, resolved_by, created_at, resolved_at]
+      properties:
+        escalation_id:
+          type: integer
+          minimum: 1
+        recommendation_id:
+          type: string
+          format: uuid
+        employee_id:
+          type: integer
+          minimum: 1
+        employee_name:
+          type: string
+        reason:
+          $ref: '#/components/schemas/EscalationReason'
+        comment:
+          type: [string, 'null']
+          maxLength: 500
+        status:
+          type: string
+          enum: [open, resolved]
+        decision:
+          type: [string, 'null']
+          enum: [approve, replace, null]
+          description: Null while open.
+        training_ids:
+          type: array
+          description: Courses on the employee's roadmap after resolution; empty while open.
+          items:
+            type: integer
+            minimum: 1
+        note:
+          type: [string, 'null']
+          maxLength: 500
+        resolved_by:
+          type: [integer, 'null']
+          description: Employee ID of the reviewer, or null while open.
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        resolved_at:
+          type: [string, 'null']
+          format: date-time
+    EscalationPage:
+      type: object
+      required: [page, page_size, total, items]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        page_size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+          description: Number of matching escalations across all pages.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Escalation'
+    EscalationDetail:
+      allOf:
+        - $ref: '#/components/schemas/Escalation'
+        - type: object
+          required: [recommendation]
+          properties:
+            recommendation:
+              $ref: '#/components/schemas/RecommendationSet'
+    ResolveRequest:
+      type: object
+      additionalProperties: false
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [approve, replace]
+        training_ids:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          default: []
+          description: >-
+            Required (at least one) for replace, each a distinct catalog course. Ignored for approve.
+          items:
+            type: integer
+            minimum: 1
+        note:
+          type: [string, 'null']
+          maxLength: 500
+          description: >-
+            Optional note. HTML tags are removed. For replace it becomes the reason shown on the
+            first course (cut to 200 characters).
+    EscalationResolution:
+      type: object
+      required: [escalation_id, status, resolved_by, resolved_at, training_ids]
+      properties:
+        escalation_id:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          const: resolved
+        resolved_by:
+          type: integer
+          minimum: 1
+        resolved_at:
+          $ref: '#/components/schemas/Timestamp'
+        training_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+    ImportRequest:
+      type: object
+      additionalProperties: false
+      required: [type, file]
+      properties:
+        type:
+          type: string
+          enum: [skills, requirements]
+        file:
+          type: string
+          contentMediaType: text/csv
+          description: UTF-8 CSV with a .csv file name, 1 MB or smaller.
+    ImportRowError:
+      type: object
+      required: [row, message]
+      properties:
+        row:
+          type: integer
+          minimum: 2
+          description: Line number in the file; the header is line 1.
+        message:
+          type: string
+          examples:
+            - unknown skill_id 999
+            - proficiency must be 1-5
+            - duplicate row
+    ImportResult:
+      type: object
+      required: [rows_imported, rows_rejected, errors]
+      properties:
+        rows_imported:
+          type: integer
+          minimum: 0
+        rows_rejected:
+          type: integer
+          minimum: 0
+        errors:
+          type: array
+          maxItems: 100
+          description: The first 100 rejected rows.
+          items:
+            $ref: '#/components/schemas/ImportRowError'
+    PromptVersion:
+      type: object
+      required: [version, top3_accuracy, fairness_passed, approved, active, created_at]
+      properties:
+        version:
+          type: string
+        top3_accuracy:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: Evaluation score, or null before the version is evaluated.
+        fairness_passed:
+          type: [boolean, 'null']
+          description: Whether the fairness check passed, or null before evaluation.
+        approved:
+          type: boolean
+          description: True when the version met the accuracy target and passed the fairness check.
+        active:
+          type: boolean
+          description: True for the version used for ranking. At most one version is active.
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    PromptVersionList:
+      type: object
+      required: [versions]
+      properties:
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PromptVersion'
+    AuditSummaryRow:
+      type: object
+      required: [role, source, requests, avg_gaps, avg_confidence]
+      properties:
+        role:
+          type: string
+          description: Target role title.
+        source:
+          type: string
+          enum: [model, rule_based]
+        requests:
+          type: integer
+          minimum: 1
+        avg_gaps:
+          type: number
+          minimum: 0
+        avg_confidence:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: Null when no request in the group had a confidence (rule-based ranking).
+    AuditSummary:
+      type: object
+      required: [summary]
+      properties:
+        summary:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditSummaryRow'
