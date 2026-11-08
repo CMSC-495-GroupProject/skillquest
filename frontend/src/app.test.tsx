@@ -253,13 +253,14 @@ describe("catalog and target role", () => {
     mockFetch(employeeApi());
     renderApp("/home");
     await userEvent.type(await screen.findByRole("searchbox", { name: "Search courses" }), "negotiation{enter}");
-    expect(await screen.findByRole("heading", { name: "Course catalog" })).toBeInTheDocument();
-    expect(screen.getByText("Negotiation Basics")).toBeInTheDocument();
-    expect(screen.queryByText("SQL Fundamentals")).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Grow toward Data Analyst", level: 1 })).toBeInTheDocument();
+    const results = within(screen.getByRole("list", { name: "Courses" }));
+    expect(results.getByText("Negotiation Basics")).toBeInTheDocument();
+    expect(results.queryByText("SQL Fundamentals")).not.toBeInTheDocument();
     await userEvent.clear(screen.getByRole("searchbox", { name: "Search courses" }));
-    const all = within(await screen.findByRole("list", { name: "Courses" }));
-    expect(all.getByText("SQL Fundamentals")).toBeInTheDocument();
-    expect(all.getByText("Completed")).toBeInTheDocument();
+    const data = within(await screen.findByRole("region", { name: "Data" }));
+    expect(data.getByText("SQL Fundamentals")).toBeInTheDocument();
+    expect(data.getByText("Completed")).toBeInTheDocument();
   });
 
   it("recommends for the chosen role, features popular courses and previews a course", async () => {
@@ -268,23 +269,25 @@ describe("catalog and target role", () => {
       { training_id: 1, title: "SQL Fundamentals", level: 1, hours: 8, provider: "Internal Academy", description: "Builds SQL.",
         learners: 5, skills: [{ skill_id: 5, name: "SQL", raises_to: 2 }] },
       { training_id: 9, title: "Negotiation Basics", level: 1, hours: 6, provider: "PeopleWorks", description: "Builds negotiation.",
-        learners: 3, skills: [{ skill_id: 25, name: "Negotiation", raises_to: 2 }] },
+        learners: 3, skills: [{ skill_id: 9, name: "Negotiation", raises_to: 2 }] },
       { training_id: 26, title: "Statistics Essentials", level: 2, hours: 6, provider: "Internal Academy",
         description: "Builds statistics.", learners: 0, skills: [{ skill_id: 7, name: "Statistics", raises_to: 3 }] },
       { training_id: 27, title: "Applied Statistics", level: 3, hours: 10, provider: "DataCamp",
         description: "More statistics.", learners: 0, skills: [{ skill_id: 7, name: "Statistics", raises_to: 4 }] },
     ] } }));
     renderApp("/catalog");
-    const forYou = within(await screen.findByRole("region", { name: "Recommended for Data Analyst" }));
-    expect(forYou.getByText("Statistics Essentials")).toBeInTheDocument();
-    expect(forYou.getAllByText("Raises Statistics 1 to 3")).toHaveLength(2);
+    const spot = within(await screen.findByRole("complementary", { name: "Spotlight course" }));
+    expect(spot.getByRole("heading", { name: "Statistics Essentials" })).toBeInTheDocument();
+    expect(spot.getByText("Raises Statistics 1 to 3")).toBeInTheDocument();
+    const forYou = within(screen.getByRole("region", { name: "Recommended for Data Analyst" }));
+    expect(forYou.getByText("Applied Statistics")).toBeInTheDocument();
     expect(forYou.queryByText("SQL Fundamentals")).not.toBeInTheDocument();
     const top = within(screen.getByRole("region", { name: "Featured" }));
     expect(top.getByText("Negotiation Basics")).toBeInTheDocument();
     expect(top.getByText("3 learners")).toBeInTheDocument();
     expect(top.queryByText("SQL Fundamentals")).not.toBeInTheDocument(); // already on Ana's roadmap
 
-    await userEvent.click(forYou.getByRole("button", { name: "Statistics Essentials" }));
+    await userEvent.click(spot.getByRole("button", { name: /Preview course/ }));
     const sheet = within(await screen.findByRole("dialog"));
     expect(sheet.getByRole("heading", { name: "Statistics Essentials" })).toBeInTheDocument();
     expect(sheet.getByText("You 1 → 3")).toBeInTheDocument();
@@ -292,6 +295,10 @@ describe("catalog and target role", () => {
     expect(await sheet.findByRole("heading", { name: "Applied Statistics" })).toBeInTheDocument();
     await userEvent.click(sheet.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole("button", { name: "Business" }));
+    expect(screen.getByRole("button", { name: "Business" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(screen.getByRole("list", { name: "Courses" })).getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("asks before a different target role replaces the roadmap", async () => {

@@ -61,7 +61,7 @@ If the suggestions do not fit, or SkillQuest finds a gap no course covers, selec
 
 ### 5. Browse the catalog
 
-**Catalog** lists every course. Search by course name, skill or provider, or filter by skill and level. Courses on your roadmap are marked. Above the full list, **Recommended for** your role shows courses that close your skill gaps for the role you chose, and **Featured** shows courses that are often on other people's roadmaps. Select any course to preview it: what it teaches compared with your current level, similar courses, and a link to your roadmap or to build a learning path.
+**Catalog** opens with your goal ("Grow toward Data Analyst"), a search box and a **Start here** course picked for that role. Filter by subject area with the pills under it, or by level. Every course is grouped by subject area, and courses on your roadmap are marked. Above the full list, **Recommended for** your role shows courses that close your skill gaps for the role you chose, and **Featured** shows courses that are often on other people's roadmaps. Select any course to preview it: what it teaches compared with your current level, similar courses, and a link to your roadmap or to build a learning path.
 
 ![Catalog](images/11-catalog.jpg)
 
