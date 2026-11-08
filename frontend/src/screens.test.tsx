@@ -1,0 +1,120 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { tokenStore } from "./api/client";
+import App from "./App";
+import { AuthProvider } from "./auth/AuthContext";
+import { ThemeProvider } from "./ui/theme";
+import { ToastProvider } from "./ui/toast";
+
+type Reply = { status?: number; body: unknown };
+type Routes = Record<string, Reply | ((init?: RequestInit) => Reply)>;
+
+function serve(routes: Routes) {
+  const fn = vi.fn(async (url: string, init?: RequestInit) => {
+    const path = url.replace(/^\/api/, "").split("?")[0]!;
+    const hit = routes[`${init?.method ?? "GET"} ${path}`] ?? routes[path];
+    const r = typeof hit === "function" ? hit(init) : hit ?? { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
+    return new Response(JSON.stringify(r.body), { status: r.status ?? 200, headers: { "Content-Type": "application/json" } });
+  });
+  vi.stubGlobal("fetch", fn);
+  return fn;
+}
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <ThemeProvider><ToastProvider><AuthProvider><App /></AuthProvider></ToastProvider></ThemeProvider>
+    </MemoryRouter>,
+  );
+}
+
+async function noViolations(container: HTMLElement) {
+  const result = await axe.run(container, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
+  expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+const MANAGER = { employee_id: 2, name: "Morgan Reyes", role: "manager", career_goal_role_id: null, assessed_at: null };
+const ADMIN = { employee_id: 3, name: "Avery Admin", role: "admin", career_goal_role_id: null, assessed_at: null };
+const ESCALATION = {
+  escalation_id: 7, recommendation_id: "r9", employee_id: 1, employee_name: "Ana Lopez", reason: "no_matching_training",
+  comment: "Could I get help with negotiation?", status: "open", decision: null, training_ids: [], note: null,
+  created_at: "2026-11-08T10:00:00Z", resolved_at: null,
+};
+const TRAINING = [
+  { training_id: 1, title: "SQL Fundamentals", level: 1, hours: 8, provider: "Internal", description: "", skills: [{ skill_id: 5, name: "SQL", raises_to: 2 }] },
+  { training_id: 2, title: "Negotiation Basics", level: 1, hours: 6, provider: "Internal", description: "", skills: [{ skill_id: 9, name: "Negotiation", raises_to: 2 }] },
+  { training_id: 3, title: "Agile Delivery", level: 2, hours: 10, provider: "Internal", description: "", skills: [] },
+];
+
+describe("manager review", () => {
+  it("lists open requests", async () => {
+    tokenStore.set("tok");
+    serve({ "/me": { body: MANAGER }, "/escalations": { body: { page: 1, page_size: 20, total: 1, items: [ESCALATION] } } });
+    const { container } = renderAt("/reviews");
+    expect(await screen.findByText("Ana Lopez")).toBeInTheDocument();
+    expect(screen.getByText("No matching course")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Reviews*request from Ana Lopez$/ })).toHaveAttribute("href", "/reviews/7");
+    await noViolations(container);
+  });
+
+  it("replaces courses in the chosen order after confirming", async () => {
+    tokenStore.set("tok");
+    let sent: unknown = null;
+    serve({
+      "/me": { body: MANAGER },
+      "/training": { body: { training: TRAINING } },
+      "GET /escalations/7": { body: { ...ESCALATION, recommendation: {
+        recommendation_id: "r9", source: "model", model_version: "v1", confidence: 0.5, escalation_suggested: true, message: null,
+        gaps: [{ skill_id: 9, name: "Negotiation", current: 0, required: 2, gap: 2, matched: false }],
+        recommendations: [{ training_id: 3, title: "Agile Delivery", priority: 1, reason: "Raises Agile." }],
+      } } },
+      "PUT /escalations/7": (init) => { sent = JSON.parse(String(init!.body)); return { body: { ok: true } }; },
+      "/escalations": { body: { page: 1, page_size: 20, total: 0, items: [] } },
+    });
+    const { container } = renderAt("/reviews/7");
+    expect(await screen.findByRole("heading", { name: "Review for Ana Lopez" })).toBeInTheDocument();
+    await noViolations(container);
+    await userEvent.type(screen.getByLabelText("Find a course"), "negot");
+    await userEvent.click(screen.getByRole("button", { name: /Negotiation Basics/ }));
+    await userEvent.clear(screen.getByLabelText("Find a course"));
+    await userEvent.click(screen.getByRole("button", { name: /SQL Fundamentals/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Move SQL Fundamentals up" }));
+    await userEvent.click(screen.getByRole("button", { name: "Replace with 2 selected" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Replace courses" }));
+    await waitFor(() => expect(sent).toEqual({ decision: "replace", training_ids: [1, 2], note: null }));
+    expect(await screen.findByText("Updated Ana Lopez's roadmap")).toBeInTheDocument();
+  });
+});
+
+describe("admin", () => {
+  it("shows prompt versions and the audit chart, and rejects non-CSV files", async () => {
+    tokenStore.set("tok");
+    serve({
+      "/me": { body: ADMIN },
+      "/admin/prompts": { body: { versions: [{ version: "v1", top3_accuracy: 1, fairness_passed: true, approved: true, active: true, created_at: "2026-11-08" }] } },
+      "/admin/audit": { body: { summary: [{ role: "Data Analyst", source: "model", requests: 3, avg_gaps: 2.5, avg_confidence: 0.8 }] } },
+    });
+    const { container } = renderAt("/admin");
+    expect(await screen.findByText("Fairness check passed")).toBeInTheDocument();
+    expect(screen.getAllByText("Data Analyst").length).toBeGreaterThan(0);
+    await userEvent.upload(screen.getByLabelText("Choose a CSV file"), new File(["x"], "people.txt", { type: "text/plain" }),
+      { applyAccept: false });
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a .csv file.");
+    expect(screen.getByRole("button", { name: "Import" })).toBeDisabled();
+    await noViolations(container);
+  });
+});
+
+describe("accessibility", () => {
+  it("login page has no axe violations", async () => {
+    serve({ "/me": { status: 401, body: {} } });
+    const { container } = renderAt("/login");
+    await screen.findByRole("heading", { name: "Log in to SkillQuest" });
+    await noViolations(container);
+  });
+});

@@ -65,14 +65,14 @@ export default function Home() {
   }).filter((m) => m.list.length);
   const current = milestones.find((m) => m.done < m.list.length) ?? milestones[milestones.length - 1]!;
   const gaps = (rec?.gaps ?? []).slice().sort((a, b) => b.gap - a.gap).slice(0, 4);
-  const recent = items.filter((i) => i.updated_at).sort((a, b) => (b.updated_at! > a.updated_at! ? 1 : -1)).slice(0, 3);
+  const recent = items.filter((i) => i.updated_at && i.status !== "not_started").sort((a, b) => (b.updated_at! > a.updated_at! ? 1 : -1)).slice(0, 3);
   const earnedIds = new Set(badges.map((b) => b.badge_id));
 
   return (
     <Page>
       <div className="dash-head">
         <PageHeader eyebrow={eyebrow} title={hello} lede={
-          <>You are {roadmap.progress_pct}% of the way to <strong>{role?.title ?? "your target role"}</strong>. {done} of {items.length} courses done.</>
+          <>You are {Math.round(roadmap.progress_pct)}% of the way to <strong>{role?.title ?? "your target role"}</strong>. {done} of {items.length} courses done.</>
         } />
         <ProgressRing value={roadmap.progress_pct} label="Roadmap progress" />
       </div>
@@ -137,13 +137,14 @@ export default function Home() {
 
         <Card className="ui-span-8" flush>
           <div className="dash-list-head">
-            <CardHeader title={current.name} meta={`${current.done} of ${current.list.length} complete`} />
+            <CardHeader title="Your courses" meta={`${done} of ${items.length} complete`} />
           </div>
           <ul className="ui-list">
-            {current.list.map((i) => (
+            {items.slice(0, 6).map((i) => (
               <li key={i.training_id} className="dash-course">
                 <StatusDot status={i.status} />
                 <span className={i.status === "completed" ? "dash-course__title is-done" : "dash-course__title"}>{i.title}</span>
+                <span className="ui-chip dash-course__ms">{i.milestone}</span>
                 <span className="ui-card__meta">{i.status === "completed" ? `Done ${shortDate(i.completed_at)}` : STATUS_TEXT[i.status]}</span>
               </li>
             ))}

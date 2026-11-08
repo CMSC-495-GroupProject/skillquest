@@ -184,7 +184,7 @@ export default function Recommendations() {
         <>
           <SourceNote source={rec.source} />
           {rec.message ? <Notice kind={rec.gaps.length ? "warning" : "success"}>{rec.message}</Notice> : null}
-          <div className="ui-grid">
+          <div className="ui-grid" style={{ alignItems: "start" }}>
             {rec.gaps.length ? (
               <Card className="ui-span-5">
                 <CardHeader title="Your skill gaps" meta={role?.title} />

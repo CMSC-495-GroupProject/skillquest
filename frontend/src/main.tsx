@@ -5,7 +5,6 @@ import App from "./App";
 import { AuthProvider } from "./auth/AuthContext";
 import { ThemeProvider } from "./ui/theme";
 import { ToastProvider } from "./ui/toast";
-import "./styles.css";
 import "./styles/ui.css";
 
 createRoot(document.getElementById("root")!).render(
