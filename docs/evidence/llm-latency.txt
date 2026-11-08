@@ -1,0 +1,9 @@
+role  2: model      10 courses  uncached 6.68s  cached 0 ms
+role  6: model      10 courses  uncached 5.85s  cached 0 ms
+role 14: model      10 courses  uncached 6.51s  cached 0 ms
+role 22: model       8 courses  uncached 4.62s  cached 0 ms
+role 30: model       8 courses  uncached 4.01s  cached 1 ms
+role 38: model       5 courses  uncached 3.35s  cached 0 ms
+role 46: model       7 courses  uncached 5.12s  cached 0 ms
+role 10: model      10 courses  uncached 6.51s  cached 0 ms
+Model claude-haiku-5-5, 8 uncached calls: median 5.48s, max 6.68s; cached median 0 ms. Measured 2026-11-08.

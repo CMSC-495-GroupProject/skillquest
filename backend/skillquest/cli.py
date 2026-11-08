@@ -18,11 +18,12 @@ def register(app: Flask) -> None:
 
     @app.cli.command("seed")
     @click.option("--employees", default=500, show_default=True)
-    def seed_db(employees: int):
-        """Reset the database to the synthetic seed data."""
+    @click.option("--load-users", default=0, show_default=True, help="Extra accounts for the load test")
+    def seed_db(employees: int, load_users: int):
+        """Reset the database to the synthetic seed data (also the demo reset)."""
         conn = db.connect(current_app.config["SETTINGS"].database)
         db.migrate(conn)
-        counts = seed.run(conn, employees)
+        counts = seed.run(conn, employees, load_users)
         click.echo(", ".join(f"{v} {k}" for k, v in counts.items()))
         click.echo(f"Demo logins (local only): ana@skillquest.test, manager@skillquest.test, admin@skillquest.test "
                    f"/ {seed.DEMO_PASSWORD}")

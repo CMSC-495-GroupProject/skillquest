@@ -122,7 +122,7 @@ PROMPT_V1 = (
 )
 
 
-def run(conn: sqlite3.Connection, employees: int = 500) -> dict[str, int]:
+def run(conn: sqlite3.Connection, employees: int = 500, load_users: int = 0) -> dict[str, int]:
     rnd = random.Random(SEED)
     with transaction(conn):
         for table in ("ranking_cache", "audit_log", "feedback_events", "escalations", "employee_badges",
@@ -141,7 +141,25 @@ def run(conn: sqlite3.Connection, employees: int = 500) -> dict[str, int]:
         conn.execute("INSERT INTO prompt_versions (version, instructions, approved, active) VALUES (?, ?, 1, 1)",
                      (ACTIVE_PROMPT, PROMPT_V1))
         count = _employees(conn, rnd, skill_id, role_ids, employees)
-    return {"skills": len(SKILLS), "roles": len(role_ids), "courses": len(COURSES), "employees": count}
+        _load_users(conn, rnd, skill_id, load_users)
+    return {"skills": len(SKILLS), "roles": len(role_ids), "courses": len(COURSES), "employees": count,
+            "load-test accounts": load_users}
+
+
+def _load_users(conn, rnd, skill_id, total) -> None:
+    """Assessed accounts loadtest01@skillquest.test ... for the load test, one per virtual user."""
+    if not total:
+        return
+    pw = generate_password_hash(DEMO_PASSWORD)
+    skill_ids = list(skill_id.values())
+    for n in range(1, total + 1):
+        eid = conn.execute(
+            "INSERT INTO employees (name, email, password_hash, role, department, manager_id, assessed_at) "
+            "VALUES (?, ?, ?, 'employee', 'Load Test', 2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
+            (f"Load Tester {n:02d}", f"loadtest{n:02d}@skillquest.test", pw)).lastrowid
+        for sid in rnd.sample(skill_ids, 6):
+            conn.execute("INSERT INTO employee_skills (employee_id, skill_id, proficiency, source) "
+                         "VALUES (?, ?, ?, 'assessment')", (eid, sid, rnd.randint(1, 3)))
 
 
 def _roles(conn, rnd, skill_id) -> list[int]:
