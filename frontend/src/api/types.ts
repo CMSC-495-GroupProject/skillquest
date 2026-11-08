@@ -146,9 +146,9 @@ export interface ImportResult {
 export interface PromptVersion {
   version: string;
   top3_accuracy: number | null;
-  fairness_passed: number | null;
-  approved: number;
-  active: number;
+  fairness_passed: boolean | null;
+  approved: boolean;
+  active: boolean;
   created_at: string;
 }
 
