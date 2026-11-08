@@ -174,3 +174,9 @@ export interface AuditRow {
   avg_gaps: number;
   avg_confidence: number | null;
 }
+
+export interface RoleRequirements {
+  role_id: number;
+  title: string;
+  required_skills: { skill_id: number; name: string; min_proficiency: number; importance: number }[];
+}

@@ -165,6 +165,18 @@ function employeeApi(overrides: Record<string, unknown> = {}): Handler {
     if (path === "/me") return { body: ANA };
     if (path === "/roles") return { body: { roles: [{ id: 2, title: "Data Analyst", family: "Data Analyst", level: 2 }] } };
     if (path.endsWith("/roadmap")) return { body: ROADMAP };
+    if (path.endsWith("/profile")) return { body: { id: 1, name: "Ana Lopez", career_goal_role_id: 2, assessed_at: "2026-11-08",
+      skills: [{ skill_id: 7, name: "Statistics", category: "Data", proficiency: 1, source: "assessment" },
+        { skill_id: 5, name: "SQL", category: "Data", proficiency: 3, source: "training" }] } };
+    if (path === "/roles/2/requirements") return { body: { role_id: 2, title: "Data Analyst", required_skills: [
+      { skill_id: 7, name: "Statistics", min_proficiency: 3, importance: 3 },
+      { skill_id: 5, name: "SQL", min_proficiency: 3, importance: 3 }] } };
+    if (path === "/training") return { body: { training: [
+      { training_id: 1, title: "SQL Fundamentals", level: 1, hours: 8, provider: "Internal Academy", description: "Builds SQL.",
+        skills: [{ skill_id: 5, name: "SQL", raises_to: 2 }] },
+      { training_id: 9, title: "Negotiation Basics", level: 1, hours: 6, provider: "PeopleWorks", description: "Builds negotiation.",
+        skills: [{ skill_id: 25, name: "Negotiation", raises_to: 2 }] },
+    ] } };
     if (path === "/badges") return { body: { badges: [
       { badge_id: 1, code: "first_course", name: "First Course Complete", description: "Completed your first course." },
       { badge_id: 2, code: "milestone", name: "Milestone Reached", description: "Finished a milestone." },
@@ -190,7 +202,8 @@ describe("employee screens", () => {
     expect(await screen.findByText("Data Visualization Basics", { selector: "h2" })).toBeInTheDocument();
     expect(screen.getByText("Data Analyst", { selector: "strong" })).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Roadmap progress" })).toHaveAttribute("aria-valuenow", "33");
-    expect(screen.getByRole("img", { name: "Statistics: level 1 of 5, needs 3" })).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "Statistics: level 1 of 5, needs 3" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /^SQL:/ })).not.toBeInTheDocument();
     expect(screen.getByText("First Course Complete: earned")).toBeInTheDocument();
   });
 
@@ -226,6 +239,37 @@ describe("employee screens", () => {
     await userEvent.click(screen.getByRole("button", { name: "Review answers" }));
     expect(screen.getByRole("img", { name: "SQL: level 3 of 5" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save my assessment" })).toBeEnabled();
+  });
+});
+
+describe("catalog and target role", () => {
+  it("searches the catalog from the header and marks roadmap courses", async () => {
+    tokenStore.set("tok");
+    mockFetch(employeeApi());
+    renderApp("/home");
+    await userEvent.type(await screen.findByRole("searchbox", { name: "Search courses" }), "negotiation{enter}");
+    expect(await screen.findByRole("heading", { name: "Course catalog" })).toBeInTheDocument();
+    expect(screen.getByText("Negotiation Basics")).toBeInTheDocument();
+    expect(screen.queryByText("SQL Fundamentals")).not.toBeInTheDocument();
+    await userEvent.clear(screen.getByRole("searchbox", { name: "Search courses" }));
+    expect(await screen.findByText("SQL Fundamentals")).toBeInTheDocument();
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+  });
+
+  it("asks before a different target role replaces the roadmap", async () => {
+    tokenStore.set("tok");
+    const fetchMock = mockFetch(employeeApi({ "/roles": { roles: [
+      { id: 2, title: "Data Analyst", family: "Data Analyst", level: 2 },
+      { id: 3, title: "Senior Data Analyst", family: "Data Analyst", level: 3 }] } }));
+    renderApp("/recommendations");
+    const select = await screen.findByLabelText("Target role");
+    await waitFor(() => expect(select).toBeEnabled());
+    await userEvent.selectOptions(select, "3");
+    await userEvent.click(screen.getByRole("button", { name: "Get recommendations" }));
+    expect(await screen.findByRole("heading", { name: "Replace your roadmap?" })).toBeInTheDocument();
+    expect(screen.getByText(/has 3 courses \(1 complete\)/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   });
 });
 

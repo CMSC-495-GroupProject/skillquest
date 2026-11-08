@@ -51,3 +51,5 @@ export const IconRefresh = make(["M20 11a8 8 0 0 0-14.5-4.5L4 8", "M4 4v4h4", "M
 export const IconEdit = make(["M4 20h4L19 9l-4-4L4 16v4z", "M14 6l4 4"]);
 export const IconGrip = make(["M9 6h.01", "M15 6h.01", "M9 12h.01", "M15 12h.01", "M9 18h.01", "M15 18h.01"]);
 export const IconChart = make(["M4 20V10", "M10 20V4", "M16 20v-7", "M22 20H2"]);
+export const IconThumbUp = make(["M7 11v9H4v-9h3z", "M7 11l4-7a2 2 0 0 1 2 2v4h5.5a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.3 20H7"]);
+export const IconThumbDown = make(["M7 13V4H4v9h3z", "M7 13l4 7a2 2 0 0 0 2-2v-4h5.5a2 2 0 0 0 2-2.3l-1.2-6A2 2 0 0 0 17.3 4H7"]);
