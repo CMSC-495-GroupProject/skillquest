@@ -27,6 +27,7 @@ skillquest = ["repositories/migrations/*.sql", "ai/data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-q"
 
 [tool.coverage.run]
