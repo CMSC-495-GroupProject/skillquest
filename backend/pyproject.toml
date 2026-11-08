@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skillquest"
+version = "0.1.0"
+description = "Personalized learning roadmaps that close employee skill gaps for a target role."
+requires-python = ">=3.11"
+dependencies = [
+    "flask>=3.1,<4",
+    "pyjwt>=2.10,<3",
+    "pydantic>=2.10,<3",
+    "python-dotenv>=1.0,<2",
+    "anthropic>=2.6,<3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov>=6", "ruff>=0.8", "pip-audit>=2.7"]
+load = ["locust>=2.30"]
+
+[tool.setuptools.packages.find]
+include = ["skillquest*"]
+
+[tool.setuptools.package-data]
+skillquest = ["repositories/migrations/*.sql", "ai/data/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.coverage.run]
+source = ["skillquest"]
+omit = ["skillquest/cli.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106"]
+"skillquest/seed.py" = ["S311", "S105"]
