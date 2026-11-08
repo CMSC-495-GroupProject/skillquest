@@ -171,6 +171,9 @@ function employeeApi(overrides: Record<string, unknown> = {}): Handler {
     if (path === "/roles/2/requirements") return { body: { role_id: 2, title: "Data Analyst", required_skills: [
       { skill_id: 7, name: "Statistics", min_proficiency: 3, importance: 3 },
       { skill_id: 5, name: "SQL", min_proficiency: 3, importance: 3 }] } };
+    if (path === "/skills") return { body: { skills: [
+      { id: 5, name: "SQL", category: "Data" }, { id: 7, name: "Statistics", category: "Data" },
+      { id: 9, name: "Negotiation", category: "Business" }] } };
     if (path === "/training") return { body: { training: [
       { training_id: 1, title: "SQL Fundamentals", level: 1, hours: 8, provider: "Internal Academy", description: "Builds SQL.",
         skills: [{ skill_id: 5, name: "SQL", raises_to: 2 }] },
@@ -217,13 +220,15 @@ describe("employee screens", () => {
     expect(post[1]!.body).toBe(JSON.stringify({ training_id: 2, status: "completed" }));
   });
 
-  it("achievements list locked badges too", async () => {
+  it("profile shows skills against the target role and progress toward locked badges", async () => {
     tokenStore.set("tok");
     mockFetch(employeeApi());
     renderApp("/badges");
     expect(await screen.findByText("Milestone Reached")).toBeInTheDocument();
-    expect(screen.getByText("Locked")).toBeInTheDocument();
+    expect(screen.getByText("Foundations: 1 of 2")).toBeInTheDocument();
     expect(screen.getByText(/^Earned /)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Statistics: level 1 of 5, needs 3" })).toBeInTheDocument();
+    expect(screen.getAllByText("1/2")).toHaveLength(2); // role needs met, badges earned
   });
 
   it("assessment walks through skill areas and keeps answers between steps", async () => {
