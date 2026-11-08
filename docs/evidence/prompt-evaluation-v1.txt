@@ -1,0 +1,29 @@
+flask --app skillquest prompt-evaluate v1   (2026-11-08, model claude-haiku-5-5)
+P01 model      hits 3/3  Excel for Analysis | SQL Fundamentals | Statistics for Analysts
+P02 model      hits 3/3  SQL Fundamentals | Excel for Analysis | Data Visualization Principles
+P03 model      hits 3/3  Statistics for Analysts | Applied Machine Learning | Python for Data Work
+P04 model      hits 3/3  Cloud Fundamentals | Cloud Architecture | Professional Python Engineering
+P05 model      hits 3/3  Testing Fundamentals | Designing REST APIs | Git and Code Review
+P06 model      hits 3/3  JavaScript Essentials | Testing Fundamentals | TypeScript in Practice
+P07 model      hits 3/3  Java Foundations | Git and Code Review | Designing REST APIs
+P08 model      hits 3/3  Cloud Fundamentals | Docker Essentials | CI/CD Pipelines
+P09 model      hits 3/3  Security Fundamentals | Incident Response Playbooks | Linux Command Line
+P10 model      hits 3/3  Network Security | Linux Command Line | Containers in Production
+P11 model      hits 3/3  Agile Delivery | Project Management Essentials | Stakeholder Management
+P12 model      hits 3/3  Requirements and Business Analysis | Stakeholder Management | Intermediate SQL and Joins
+P13 model      hits 3/3  Excel for Analysis | Data Visualization Principles | Financial Modeling
+P14 model      hits 3/3  Leading Teams | Agile Delivery | Coaching for Growth
+P15 model      hits 3/3  Test Automation Strategy | Professional Python Engineering | Advanced Git Workflows
+top-3 accuracy 100.0% (target 80%), fairness passed, approved
+
+flask --app skillquest fairness-check
+PASS  identical profiles, role 2  
+PASS  repeatable, role 2  
+PASS  identical profiles, role 14  
+PASS  repeatable, role 14  
+PASS  identical profiles, role 38  
+PASS  repeatable, role 38  
+PASS  no personal data in prompts  
+Audit log by role and source:
+  {'role': 'Data Analyst', 'source': 'model', 'requests': 1, 'avg_gaps': 4.0, 'avg_confidence': 1.0}
+  {'role': 'Project Manager', 'source': 'model', 'requests': 1, 'avg_gaps': 4.0, 'avg_confidence': 0.75}

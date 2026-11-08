@@ -62,6 +62,13 @@ def test_missing_bad_and_expired_tokens(client, app):
     assert resp.status_code == 401 and "expired" in resp.get_json()["error"]["message"]
 
 
+def test_me_for_deleted_account_is_401(client, auth, conn):
+    h = auth()
+    conn.execute("PRAGMA foreign_keys = OFF")
+    conn.execute("DELETE FROM employees WHERE id = 1")
+    assert client.get("/api/me", headers=h).status_code == 401
+
+
 def test_me(client, auth):
     body = client.get("/api/me", headers=auth()).get_json()
     assert body["name"] == "Ana Lopez" and body["role"] == "employee" and body["assessed_at"] is None

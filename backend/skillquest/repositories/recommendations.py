@@ -84,8 +84,10 @@ class PromptRepository:
         return self.conn.execute("SELECT * FROM prompt_versions WHERE version = ?", (version,)).fetchone()
 
     def all(self) -> list[dict]:
-        return [dict(r) for r in self.conn.execute("SELECT version, top3_accuracy, fairness_passed, approved, active, "
-                                                   "created_at FROM prompt_versions ORDER BY created_at")]
+        rows = self.conn.execute("SELECT version, top3_accuracy, fairness_passed, approved, active, created_at "
+                                 "FROM prompt_versions ORDER BY created_at")
+        return [{**dict(r), "approved": bool(r["approved"]), "active": bool(r["active"]),
+                 "fairness_passed": None if r["fairness_passed"] is None else bool(r["fairness_passed"])} for r in rows]
 
     def create(self, version: str, instructions: str, examples: list[dict]) -> None:
         self.conn.execute("INSERT INTO prompt_versions (version, instructions, examples_json) VALUES (?, ?, ?)",
