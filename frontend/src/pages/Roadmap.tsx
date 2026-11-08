@@ -5,42 +5,43 @@ import type { Roadmap as RoadmapData, RoadmapItem, RoleSummary, TrainingSummary 
 import { useAuth } from "../auth/AuthContext";
 import { useLoad } from "../hooks";
 import {
-  BadgeEmblem, Button, ButtonLink, Card, CardHeader, Chip, EmptyState, ErrorNotice, ErrorState, Notice, Page,
-  PageHeader, PageSkeleton, ProgressBar, ProgressRing, StatusDot,
+  BadgeEmblem, Button, ButtonLink, Card, EmptyState, ErrorNotice, ErrorState, Notice, Page,
+  PageHeader, PageSkeleton, ProgressRing, StatusDot,
 } from "../ui/components";
 import { IconChevronDown, IconChevronUp, IconMap } from "../ui/icons";
 import { MILESTONES, shortDate, useProgress } from "./shared";
 
-function CourseRow({ item, course, pending, onUpdate }: {
-  item: RoadmapItem; course?: TrainingSummary; pending: boolean;
+function CourseRow({ item, course, pending, current, onUpdate }: {
+  item: RoadmapItem; course?: TrainingSummary; pending: boolean; current: boolean;
   onUpdate: (status: "in_progress" | "completed") => void;
 }) {
   const [open, setOpen] = useState(false);
   const done = item.status === "completed";
+  const raises = course?.skills.map((sk) => `${sk.name} → ${sk.raises_to}`).join(", ");
+  const meta = [course ? `${course.hours} h` : null, course?.provider, raises].filter(Boolean).join(" · ");
   return (
-    <li className="road-item">
-      <StatusDot status={item.status} />
+    <li className={current ? "road-item is-current" : done ? "road-item is-done" : "road-item"}>
+      <span className="road-item__node" aria-hidden="true"><StatusDot status={item.status} /></span>
       <div className="road-item__body">
-        <div className="ui-row" style={{ gap: 8 }}>
-          <h3 className={done ? "road-item__title is-done" : "road-item__title"}>{item.title}</h3>
-          {course ? <span className="ui-card__meta">{course.hours} h · {course.provider}</span> : null}
-        </div>
-        <p className={open ? "ui-card__meta" : "ui-card__meta road-item__reason"}>{item.reason}</p>
-        {item.reason.length > 130 ? (
+        {current ? <span className="ui-eyebrow" style={{ margin: 0 }}>Up next</span> : null}
+        <h3 className={done ? "road-item__title is-done" : "road-item__title"}>{item.title}</h3>
+        {meta ? <span className="road-item__meta">{meta}</span> : null}
+        {current || open ? <p className="ui-card__meta">{item.reason}</p> : null}
+        {!current && !done ? (
           <button type="button" className="ui-link-btn road-item__more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            {open ? "Less" : "More"}<span className="sr-only"> about {item.title}</span>
+            {open ? "Less" : "Why this course"}<span className="sr-only"> for {item.title}</span>
           </button>
         ) : null}
       </div>
       <div className="road-item__actions">
         {done ? (
-          <Chip tone="success">Completed{item.completed_at ? ` ${shortDate(item.completed_at)}` : ""}</Chip>
+          <span className="ui-card__meta">Done{item.completed_at ? ` ${shortDate(item.completed_at)}` : ""}</span>
         ) : item.status === "in_progress" ? (
-          <Button size="sm" busy={pending} onClick={() => onUpdate("completed")} aria-label={`Mark ${item.title} complete`}>
+          <Button size={current ? "md" : "sm"} busy={pending} onClick={() => onUpdate("completed")} aria-label={`Mark ${item.title} complete`}>
             Mark complete
           </Button>
         ) : (
-          <Button size="sm" variant="secondary" busy={pending} onClick={() => onUpdate("in_progress")}
+          <Button size={current ? "md" : "sm"} variant={current ? "primary" : "secondary"} busy={pending} onClick={() => onUpdate("in_progress")}
             aria-label={`Start ${item.title}`}>Start</Button>
         )}
       </div>
@@ -85,16 +86,21 @@ export default function Roadmap() {
   }
 
   const done = items.filter((i) => i.status === "completed").length;
+  const next = items.find((i) => i.status === "in_progress") ?? items.find((i) => i.status === "not_started");
+  const groups = MILESTONES.map((m) => {
+    const list = items.filter((i) => i.milestone === m);
+    return { name: m as string, list, done: list.filter((i) => i.status === "completed").length };
+  }).filter((g) => g.list.length);
+  const currentGroup = groups.find((g) => g.done < g.list.length) ?? groups[groups.length - 1]!;
   const hoursLeft = items.filter((i) => i.status !== "completed").reduce((t, i) => t + (byId.get(i.training_id)?.hours ?? 0), 0);
 
   return (
     <Page>
-      <div className="dash-head">
-        <PageHeader eyebrow={role ? `Target role: ${role.title}` : undefined} title="Your roadmap"
-          lede={<>{done} of {items.length} courses complete.{hoursLeft ? ` About ${hoursLeft} hours to go.` : done === items.length ? " Every course is done." : ""}</>}
-          actions={<ButtonLink to="/recommendations" variant="secondary" size="sm">Change target role</ButtonLink>} />
-        <ProgressRing value={roadmap.progress_pct} label="Roadmap progress" />
-      </div>
+      <PageHeader eyebrow={role ? `Target role: ${role.title}` : undefined} title="Your roadmap."
+        dim={hoursLeft ? `About ${hoursLeft} hours to go.` : done === items.length ? "Every course is done." : undefined}
+        lede={<>{done} of {items.length} courses complete.</>}
+        actions={<><ButtonLink to="/recommendations" variant="secondary" size="sm">Change target role</ButtonLink>
+          <ProgressRing value={roadmap.progress_pct} label="Roadmap progress" /></>} />
 
       {roadmap.updated_by_reviewer ? <Notice>Your reviewer updated this roadmap.</Notice> : null}
       {roadmap.source === "rule_based" ? (
@@ -115,40 +121,53 @@ export default function Roadmap() {
       {done === items.length ? <Notice kind="success">Roadmap complete. Pick your next role to keep going.</Notice> : null}
       <ErrorNotice error={progress.error} />
 
-      {MILESTONES.map((m, idx) => {
-        const list = items.filter((i) => i.milestone === m);
-        if (!list.length) return null;
-        const mDone = list.filter((i) => i.status === "completed").length;
-        const finished = mDone === list.length;
-        const open = expanded[m] ?? !finished;
+      {/* one bar across the top: each milestone's share of the courses, filled as they're done */}
+      <Card className="road-track" label="Milestones">
+        <div className="road-track__bars" style={{ gridTemplateColumns: groups.map((g) => `${g.list.length}fr`).join(" ") }}>
+          {groups.map((g) => (
+            <span key={g.name} className="road-track__bar"><span style={{ width: `${(g.done / g.list.length) * 100}%` }} /></span>
+          ))}
+        </div>
+        <div className="road-track__labels" style={{ gridTemplateColumns: groups.map((g) => `${g.list.length}fr`).join(" ") }}>
+          {groups.map((g) => (
+            <span key={g.name} className={g === currentGroup ? "is-current" : undefined}>
+              <strong>{g.name}</strong> <span className="ui-card__meta">{g.done} of {g.list.length}{g === currentGroup && g.done < g.list.length ? " · now" : ""}</span>
+            </span>
+          ))}
+        </div>
+      </Card>
+
+      {groups.map((g, idx) => {
+        const finished = g.done === g.list.length;
+        const later = groups.indexOf(currentGroup) < idx && !finished;
+        const open = expanded[g.name] ?? !finished;
+        const hours = g.list.filter((i) => i.status !== "completed").reduce((t, i) => t + (byId.get(i.training_id)?.hours ?? 0), 0);
         return (
-          <Card key={m} flush>
-            <div className="road-head">
-              <div className="ui-spread">
-                <CardHeader title={<><span className={finished ? "road-step is-done" : "road-step"}>{idx + 1}</span>{m}</>} />
-                <span className="ui-row" style={{ gap: 6 }}>
-                  <span className="ui-card__meta ui-num">{finished ? "Complete" : `${mDone} of ${list.length} complete`}</span>
-                  {finished ? (
-                    <Button size="sm" variant="ghost" className="ui-btn--icon" aria-expanded={open}
-                      aria-label={open ? `Hide ${m} courses` : `Show ${m} courses`}
-                      onClick={() => setExpanded({ ...expanded, [m]: !open })}>
-                      {open ? <IconChevronUp /> : <IconChevronDown />}
-                    </Button>
-                  ) : null}
-                </span>
-              </div>
-              <ProgressBar value={(mDone / list.length) * 100} label={`${m} progress`} />
+          <section key={g.name} className={later ? "road-group is-later" : "road-group"} aria-label={g.name}>
+            <div className="road-group__head">
+              <span className={finished ? "road-step is-done" : later ? "road-step is-later" : "road-step"}>{idx + 1}</span>
+              <h2 className="road-group__title">{g.name}</h2>
+              <span className="road-group__meta">
+                {finished ? "Complete" : later ? `After ${groups[idx - 1]?.name ?? "the milestone before"} · ${hours} h` : `${g.done} of ${g.list.length} complete · ${hours} h left`}
+              </span>
+              {finished ? (
+                <Button size="sm" variant="ghost" className="ui-btn--icon" aria-expanded={open}
+                  aria-label={open ? `Hide ${g.name} courses` : `Show ${g.name} courses`}
+                  onClick={() => setExpanded({ ...expanded, [g.name]: !open })}>
+                  {open ? <IconChevronUp /> : <IconChevronDown />}
+                </Button>
+              ) : null}
             </div>
             {open ? (
-              <ol className="ui-list">
-                {list.map((i) => (
-                  <CourseRow key={i.training_id} item={i} course={byId.get(i.training_id)}
+              <ol className="road-line">
+                {g.list.map((i) => (
+                  <CourseRow key={i.training_id} item={i} course={byId.get(i.training_id)} current={i === next}
                     pending={progress.pending === i.training_id}
                     onUpdate={(status) => void progress.update(i.training_id, i.title, status)} />
                 ))}
               </ol>
             ) : null}
-          </Card>
+          </section>
         );
       })}
       <p className="ui-card__meta">Completing a course raises the matching skills on your profile. <Link to="/profile">See your skills</Link></p>

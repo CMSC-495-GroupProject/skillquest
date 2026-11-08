@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -90,11 +90,11 @@ describe("login", () => {
       body: { error: { code: "VALIDATION_ERROR", message: "Enter a valid email address.", field: "email" } },
     }));
     renderApp("/login");
-    await userEvent.type(screen.getByLabelText("Email"), "nope");
+    await userEvent.type(screen.getByLabelText("Work email"), "nope");
     await userEvent.type(screen.getByLabelText("Password"), "longenough");
     await userEvent.click(screen.getByRole("button", { name: "Log in" }));
     expect(await screen.findByText("Enter a valid email address.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Work email")).toHaveAttribute("aria-invalid", "true");
   });
 });
 
@@ -128,14 +128,14 @@ describe("routing", () => {
   it("sends a logged-out user to login", async () => {
     mockFetch(() => ({ status: 401, body: {} }));
     renderApp("/roadmap");
-    expect(await screen.findByRole("heading", { name: "Log in to SkillQuest" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
   });
 
   it("keeps employees out of the review queue", async () => {
     tokenStore.set("tok");
     mockFetch(employeeApi());
     renderApp("/reviews");
-    expect(await screen.findByRole("heading", { name: /, Ana\.$/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /, Ana\./ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Review queue" })).not.toBeInTheDocument();
   });
 
@@ -210,6 +210,26 @@ describe("employee screens", () => {
     expect(screen.getByText("First Course Complete: earned")).toBeInTheDocument();
   });
 
+  it("dashboard names the course that closes a gap, the next badge, and filters done courses", async () => {
+    tokenStore.set("tok");
+    mockFetch(employeeApi({ "/training": { training: [
+      { training_id: 2, title: "Data Visualization Basics", level: 1, hours: 6, provider: "DataPath", description: "Charts that answer a question.",
+        skills: [{ skill_id: 8, name: "Data Visualization", raises_to: 2 }] },
+      { training_id: 3, title: "Statistics for Analysts", level: 2, hours: 10, provider: "DataPath", description: "Builds statistics.",
+        skills: [{ skill_id: 7, name: "Statistics", raises_to: 3 }] },
+    ] } }));
+    renderApp("/home");
+    expect(await screen.findByText("Charts that answer a question.")).toBeInTheDocument();
+    expect(screen.getByText("16 h to go", { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Closes with Statistics for Analysts/ })).toHaveAttribute("href", "/catalog?course=3");
+    expect(screen.getByText("Milestone Reached", { selector: "strong" })).toBeInTheDocument();
+    const courses = screen.getByRole("link", { name: /Statistics for Analysts\s*10 h/ });
+    expect(courses).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^SQL Fundamentals/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: /Done/ }));
+    expect(screen.getByRole("link", { name: /^SQL Fundamentals/ })).toBeInTheDocument();
+  });
+
   it("roadmap marks a course complete and celebrates the badge", async () => {
     tokenStore.set("tok");
     const fetchMock = mockFetch(employeeApi());
@@ -253,12 +273,52 @@ describe("catalog and target role", () => {
     mockFetch(employeeApi());
     renderApp("/home");
     await userEvent.type(await screen.findByRole("searchbox", { name: "Search courses" }), "negotiation{enter}");
-    expect(await screen.findByRole("heading", { name: "Course catalog" })).toBeInTheDocument();
-    expect(screen.getByText("Negotiation Basics")).toBeInTheDocument();
-    expect(screen.queryByText("SQL Fundamentals")).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Grow toward Data Analyst\./, level: 1 })).toBeInTheDocument();
+    const results = within(screen.getByRole("list", { name: "Courses" }));
+    expect(results.getByText("Negotiation Basics")).toBeInTheDocument();
+    expect(results.queryByText("SQL Fundamentals")).not.toBeInTheDocument();
     await userEvent.clear(screen.getByRole("searchbox", { name: "Search courses" }));
-    expect(await screen.findByText("SQL Fundamentals")).toBeInTheDocument();
-    expect(screen.getByText("Completed")).toBeInTheDocument();
+    const data = within(await screen.findByRole("region", { name: "Data" }));
+    expect(data.getByText("SQL Fundamentals")).toBeInTheDocument();
+    expect(data.getByText("Completed")).toBeInTheDocument();
+  });
+
+  it("recommends for the chosen role, features popular courses and previews a course", async () => {
+    tokenStore.set("tok");
+    mockFetch(employeeApi({ "/training": { training: [
+      { training_id: 1, title: "SQL Fundamentals", level: 1, hours: 8, provider: "Internal Academy", description: "Builds SQL.",
+        learners: 5, skills: [{ skill_id: 5, name: "SQL", raises_to: 2 }] },
+      { training_id: 9, title: "Negotiation Basics", level: 1, hours: 6, provider: "PeopleWorks", description: "Builds negotiation.",
+        learners: 3, skills: [{ skill_id: 9, name: "Negotiation", raises_to: 2 }] },
+      { training_id: 26, title: "Statistics Essentials", level: 2, hours: 6, provider: "Internal Academy",
+        description: "Builds statistics.", learners: 0, skills: [{ skill_id: 7, name: "Statistics", raises_to: 3 }] },
+      { training_id: 27, title: "Applied Statistics", level: 3, hours: 10, provider: "DataCamp",
+        description: "More statistics.", learners: 0, skills: [{ skill_id: 7, name: "Statistics", raises_to: 4 }] },
+    ] } }));
+    renderApp("/catalog");
+    const spot = within(await screen.findByRole("article", { name: "Spotlight course" }));
+    expect(spot.getByRole("heading", { name: "Statistics Essentials" })).toBeInTheDocument();
+    expect(spot.getByText("Raises Statistics 1 to 3")).toBeInTheDocument();
+    const forYou = within(screen.getByRole("region", { name: "Recommended for Data Analyst" }));
+    expect(forYou.getByText("Applied Statistics")).toBeInTheDocument();
+    expect(forYou.queryByText("SQL Fundamentals")).not.toBeInTheDocument();
+    const top = within(screen.getByRole("region", { name: "Featured" }));
+    expect(top.getByText("Negotiation Basics")).toBeInTheDocument();
+    expect(top.getByText("3 learners")).toBeInTheDocument();
+    expect(top.queryByText("SQL Fundamentals")).not.toBeInTheDocument(); // already on Ana's roadmap
+
+    await userEvent.click(spot.getByRole("button", { name: /Preview course/ }));
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(sheet.getByRole("heading", { name: "Statistics Essentials" })).toBeInTheDocument();
+    expect(sheet.getByText("You 1 → 3")).toBeInTheDocument();
+    await userEvent.click(sheet.getByRole("button", { name: /Applied Statistics/ }));
+    expect(await sheet.findByRole("heading", { name: "Applied Statistics" })).toBeInTheDocument();
+    await userEvent.click(sheet.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await userEvent.click(screen.getByRole("button", { name: "Business" }));
+    expect(screen.getByRole("button", { name: "Business" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(screen.getByRole("list", { name: "Courses" })).getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("asks before a different target role replaces the roadmap", async () => {
@@ -267,10 +327,15 @@ describe("catalog and target role", () => {
       { id: 2, title: "Data Analyst", family: "Data Analyst", level: 2 },
       { id: 3, title: "Senior Data Analyst", family: "Data Analyst", level: 3 }] } }));
     renderApp("/recommendations");
-    const select = await screen.findByLabelText("Target role");
-    await waitFor(() => expect(select).toBeEnabled());
-    await userEvent.selectOptions(select, "3");
-    await userEvent.click(screen.getByRole("button", { name: "Get recommendations" }));
+    // the career goal's path opens with its level ladder; the roadmap's role is marked
+    const path = await screen.findByRole("radio", { name: "Data Analyst, 2 levels, yours" });
+    expect(path).toHaveAttribute("aria-checked", "true");
+    const ladder = within(screen.getByRole("radiogroup", { name: "Data Analyst levels" }));
+    expect(ladder.getByRole("radio", { name: "Data Analyst, Mid-level, Your roadmap" })).toHaveAttribute("aria-checked", "true");
+    expect(await screen.findByText("You meet 1 of 2 skills")).toBeInTheDocument();
+    await userEvent.click(ladder.getByRole("radio", { name: "Senior Data Analyst, Senior" }));
+    expect(ladder.getByRole("radio", { name: "Senior Data Analyst, Senior" })).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(screen.getByRole("button", { name: /Get recommendations/ }));
     expect(await screen.findByRole("heading", { name: "Replace your roadmap?" })).toBeInTheDocument();
     expect(screen.getByText(/has 3 courses \(1 complete\)/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));

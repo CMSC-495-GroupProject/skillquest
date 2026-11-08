@@ -149,6 +149,7 @@ export interface TrainingSummary {
   hours: number;
   provider: string;
   description: string;
+  learners?: number;
   skills: { skill_id: number; name: string; raises_to: number }[];
 }
 

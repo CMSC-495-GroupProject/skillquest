@@ -36,12 +36,14 @@ def audit():
 @bp.get("/training")
 @login_required()
 def training_catalog():
-    """Course catalog with the skills each course teaches."""
+    """Course catalog with the skills each course teaches and how many people have it on their roadmap."""
     conn = get_db()
     names = SkillRepository(conn).names()
     items = TrainingRepository(conn).list()
+    learners = {r["training_id"]: r["n"] for r in conn.execute(
+        "SELECT training_id, COUNT(*) AS n FROM roadmap_items GROUP BY training_id")}
     return jsonify(training=[{"training_id": t.id, "title": t.title, "level": t.level, "hours": t.duration_hours,
-                              "provider": t.provider, "description": t.description,
+                              "provider": t.provider, "description": t.description, "learners": learners.get(t.id, 0),
                               "skills": [{"skill_id": s, "name": names[s], "raises_to": to} for s, to in t.skills]}
                              for t in items])
 

@@ -116,10 +116,25 @@ describe("admin", () => {
 });
 
 describe("accessibility", () => {
+  it("catalog and its course preview have no axe violations", async () => {
+    tokenStore.set("tok");
+    serve({
+      "/me": { body: { employee_id: 1, name: "Ana Lopez", role: "employee", career_goal_role_id: null, assessed_at: null } },
+      "/training": { body: { training: TRAINING } },
+      "/skills": { body: { skills: [{ id: 5, name: "SQL", category: "Data" }, { id: 9, name: "Negotiation", category: "Business" }] } },
+    });
+    const { container } = renderAt("/catalog");
+    expect(await screen.findByRole("heading", { name: /^Find your next course\./, level: 1 })).toBeInTheDocument();
+    await noViolations(container);
+    await userEvent.click(within(screen.getByRole("region", { name: "Data" })).getByRole("button", { name: "SQL Fundamentals" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    await noViolations(container);
+  });
+
   it("login page has no axe violations", async () => {
     serve({ "/me": { status: 401, body: {} } });
     const { container } = renderAt("/login");
-    await screen.findByRole("heading", { name: "Log in to SkillQuest" });
+    await screen.findByRole("heading", { name: "Welcome back" });
     await noViolations(container);
   });
 });

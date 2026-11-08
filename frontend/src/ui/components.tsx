@@ -4,7 +4,7 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import type { ApiError } from "../api/client";
-import { IconAlert, IconCheck, IconInfo, IconLock } from "./icons";
+import { IconAlert, IconCheck, IconInfo, IconLock, IconX } from "./icons";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
@@ -14,14 +14,15 @@ export function Page({ children, label }: { children: ReactNode; label?: string 
   return <div className="ui-container ui-page" aria-label={label}>{children}</div>;
 }
 
-export function PageHeader({ eyebrow, title, lede, actions }: {
-  eyebrow?: ReactNode; title: ReactNode; lede?: ReactNode; actions?: ReactNode;
+/** Every page opens the same way: a small label, a large title (optionally with a quieter second half), a lede. */
+export function PageHeader({ eyebrow, title, dim, lede, actions }: {
+  eyebrow?: ReactNode; title: ReactNode; dim?: ReactNode; lede?: ReactNode; actions?: ReactNode;
 }) {
   return (
     <header className="ui-page-head">
       <div>
         {eyebrow ? <p className="ui-eyebrow">{eyebrow}</p> : null}
-        <h1 className="ui-title">{title}</h1>
+        <h1 className="ui-title">{title}{dim ? <> <span className="ui-dim">{dim}</span></> : null}</h1>
         {lede ? <p className="ui-lede">{lede}</p> : null}
       </div>
       {actions ? <div className="ui-row">{actions}</div> : null}
@@ -37,6 +38,28 @@ export function Card({ children, soft, flush, className, as: Tag = "section", la
     <Tag className={cx("ui-card", soft && "ui-card--soft", flush && "ui-card--flush", className)} aria-label={label}>
       {children}
     </Tag>
+  );
+}
+
+/** A heading over a group of cards, with an optional icon and a note on the right. */
+export function SectionHead({ title, icon, meta, id }: { title: ReactNode; icon?: ReactNode; meta?: ReactNode; id?: string }) {
+  return (
+    <div className="ui-section-head">
+      {icon ? <span className="ui-section-head__icon" aria-hidden="true">{icon}</span> : null}
+      <h2 className="ui-section-head__title" id={id}>{title}</h2>
+      {meta ? <span className="ui-section-head__meta">{meta}</span> : null}
+    </div>
+  );
+}
+
+/** A row of headline numbers in one strip. */
+export function Stats({ items, label }: { items: { label: string; value: ReactNode }[]; label: string }) {
+  return (
+    <dl className="ui-stats" aria-label={label}>
+      {items.map((it) => (
+        <div key={it.label}><dt>{it.label}</dt><dd className="ui-num">{it.value}</dd></div>
+      ))}
+    </dl>
   );
 }
 
@@ -61,10 +84,10 @@ function btnClass(variant: Variant, size: Size, block?: boolean, extra?: string)
   return cx("ui-btn", `ui-btn--${variant}`, size !== "md" && `ui-btn--${size}`, block && "ui-btn--block", extra);
 }
 
-export function Button({ variant = "primary", size = "md", block, busy, children, className, disabled, type = "button",
-  ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; block?: boolean; busy?: boolean }) {
+export function Button({ variant = "primary", size = "md", block, busy, shine, children, className, disabled, type = "button",
+  ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; block?: boolean; busy?: boolean; shine?: boolean }) {
   return (
-    <button type={type} className={btnClass(variant, size, block, className)} disabled={disabled || busy}
+    <button type={type} className={btnClass(variant, size, block, cx(shine && "ui-btn--shine", className))} disabled={disabled || busy}
       aria-busy={busy || undefined} {...rest}>
       {busy ? <span className="ui-spinner" aria-hidden="true" /> : null}
       {children}
@@ -203,9 +226,9 @@ export function ProgressRing({ value, size = 72, label }: { value: number; size?
       style={{ position: "relative", width: size, height: size, flex: "none" }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--sq-track)" strokeWidth={stroke} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--sq-ink)" strokeWidth={stroke}
+        <circle className="ui-ring__value" cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--sq-ink)" strokeWidth={stroke}
           strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ transition: "stroke-dashoffset 260ms" }} />
+          transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ ["--ring" as string]: `${c}` }} />
       </svg>
       <span className="ui-num" style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center",
         justifyContent: "center", fontSize: size > 70 ? 20 : 14, fontWeight: 600, letterSpacing: -0.4 }}>{v}%</span>
@@ -316,6 +339,45 @@ export function ErrorState({ error, onRetry }: { error: ApiError | null; onRetry
 }
 
 /* ---------- dialog ---------- */
+
+/** Modal side sheet: opens over the page from the right, closes on Escape, the backdrop or the X. */
+export function Sheet({ open, title, eyebrow, onClose, children }: {
+  open: boolean; title: ReactNode; eyebrow?: ReactNode; onClose: () => void; children?: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      if (typeof d.showModal === "function") d.showModal();
+      else d.setAttribute("open", "");
+    } else if (!open && d.open) {
+      if (typeof d.close === "function") d.close();
+      else d.removeAttribute("open");
+    }
+  }, [open]);
+  return (
+    <dialog ref={ref} className="ui-sheet" aria-labelledby={titleId}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      {open ? (
+        <div className="ui-sheet__body">
+          <div className="ui-spread" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
+            <div className="ui-stack" style={{ gap: 4 }}>
+              {eyebrow ? <p className="ui-eyebrow">{eyebrow}</p> : null}
+              <h2 id={titleId} className="ui-dialog__title">{title}</h2>
+            </div>
+            <Button variant="ghost" size="sm" className="ui-btn--icon" onClick={onClose} aria-label="Close" title="Close">
+              <IconX />
+            </Button>
+          </div>
+          {children}
+        </div>
+      ) : null}
+    </dialog>
+  );
+}
 
 export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = "Cancel", danger, busy, onConfirm, onCancel }: {
   open: boolean; title: string; children?: ReactNode; confirmLabel: string; cancelLabel?: string; danger?: boolean;

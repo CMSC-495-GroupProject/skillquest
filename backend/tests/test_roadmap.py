@@ -127,6 +127,14 @@ def test_training_catalog_lists_skills(client, auth):
     assert first["skills"] == [{"skill_id": 5, "name": "SQL", "raises_to": 2}] and first["description"]
 
 
+def test_training_catalog_counts_learners(client, ana):
+    h, rec = ana
+    counts = {t["training_id"]: t["learners"] for t in client.get("/api/training", headers=h).get_json()["training"]}
+    on_roadmap = {r["training_id"] for r in rec["recommendations"]}
+    assert on_roadmap and all(counts[t] == 1 for t in on_roadmap)
+    assert all(n == 0 for t, n in counts.items() if t not in on_roadmap)
+
+
 def test_profile_skills_carry_source_and_category(client, ana):
     h, _ = ana
     skill = client.get("/api/employees/1/profile", headers=h).get_json()["skills"][0]

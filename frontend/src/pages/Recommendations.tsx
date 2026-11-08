@@ -1,13 +1,17 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { EscalationReason, RecommendationSet, Roadmap, RoleSummary, TrainingSummary } from "../api/types";
+import type { EscalationReason, Profile, RecommendationSet, Roadmap, RoleRequirements, RoleSummary, TrainingSummary } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { toApiError, useDraft, useLoad } from "../hooks";
 import {
-  Button, ButtonLink, Card, CardHeader, Chip, ConfirmDialog, ErrorNotice, Notice, Page, PageHeader, SelectField, Skeleton, TextArea,
+  Button, ButtonLink, Card, CardHeader, Chip, ConfirmDialog, ErrorNotice, LevelMeter, Notice, Page, PageHeader, ProgressBar,
+  Skeleton, TextArea,
 } from "../ui/components";
-import { IconArrowRight, IconCheck, IconThumbDown, IconThumbUp } from "../ui/icons";
+import {
+  IconArrowRight, IconBriefcase, IconChart, IconCheck, IconCode, IconLayers, IconLock, IconServer, IconThumbDown, IconThumbUp,
+  IconUsers,
+} from "../ui/icons";
 import { useToast } from "../ui/toast";
 
 export function SourceNote({ source }: { source: RecommendationSet["source"] }) {
@@ -124,18 +128,122 @@ function ResultsSkeleton() {
   );
 }
 
+const LEVEL_WORD = ["", "Junior", "Mid-level", "Senior", "Lead", "Principal"];
+
+/** A career path's icon, from the words in its name. */
+function familyIcon(family: string) {
+  const f = family.toLowerCase();
+  if (f.includes("data engineer")) return IconLayers;
+  if (f.includes("data") || f.includes("financial")) return IconChart;
+  if (f.includes("backend") || f.includes("frontend") || f.includes("developer")) return IconCode;
+  if (f.includes("devops") || f.includes("network")) return IconServer;
+  if (f.includes("security")) return IconLock;
+  if (f.includes("manager")) return IconUsers;
+  return IconBriefcase;
+}
+
+/**
+ * Pick a target role visually: a career path, then a level on its ladder. The roles a person is already
+ * working toward are marked, and the ladder's steps are joined so the progression reads left to right.
+ */
+function RolePicker({ roles, value, goalId, currentId, onChange }: {
+  roles: RoleSummary[]; value: number | null; goalId: number | null; currentId: number | null;
+  onChange: (id: number) => void;
+}) {
+  const families = new Map<string, RoleSummary[]>();
+  for (const r of roles) families.set(r.family, [...(families.get(r.family) ?? []), r]);
+  const selected = roles.find((r) => r.id === value);
+  const [family, setFamily] = useState<string | null>(selected?.family ?? null);
+  const shownFamily = family ?? selected?.family ?? null;
+  const ladder = [...(families.get(shownFamily ?? "") ?? [])].sort((a, b) => a.level - b.level);
+  const tagFor = (id: number) => (id === currentId ? "Your roadmap" : id === goalId ? "Your goal" : null);
+
+  return (
+    <div className="role-pick">
+      <div className="role-pick__step">
+        <p className="ui-eyebrow" style={{ margin: 0 }}>1 · Choose a path</p>
+        <div className="role-paths" role="radiogroup" aria-label="Career path">
+          {[...families.entries()].map(([name, list]) => {
+            const Icon = familyIcon(name);
+            const on = name === shownFamily;
+            const marked = list.some((r) => tagFor(r.id));
+            return (
+              <button key={name} type="button" role="radio" aria-checked={on} className="role-path"
+                aria-label={`${name}, ${list.length} ${list.length === 1 ? "level" : "levels"}${marked ? ", yours" : ""}`}
+                onClick={() => setFamily(name)}>
+                <span className="role-path__icon" aria-hidden="true"><Icon size={16} /></span>
+                <span className="role-path__name">{name}</span>
+                <span className="role-path__meta">{list.length} {list.length === 1 ? "level" : "levels"}{marked ? " · yours" : ""}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {shownFamily ? (
+        <div className="role-pick__step">
+          <p className="ui-eyebrow" style={{ margin: 0 }}>2 · Choose a level</p>
+          <div className="role-ladder" role="radiogroup" aria-label={`${shownFamily} levels`}>
+            {ladder.map((r) => {
+              const tag = tagFor(r.id);
+              return (
+                <button key={r.id} type="button" role="radio" aria-checked={r.id === value} className="role-rung"
+                  aria-label={`${r.title}, ${LEVEL_WORD[r.level] ?? `level ${r.level}`}${tag ? `, ${tag}` : ""}`}
+                  onClick={() => onChange(r.id)}>
+                  <span className="role-rung__dot" aria-hidden="true">{r.level}</span>
+                  <span className="role-rung__level">{LEVEL_WORD[r.level] ?? `Level ${r.level}`}</span>
+                  <span className="role-rung__title">{r.title}</span>
+                  {tag ? <span className="role-rung__tag">{tag}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** How the chosen role compares with your profile: what you already meet, and the skills it needs. */
+function RoleFit({ reqs, mine }: { reqs: RoleRequirements | null; mine: Map<number, number> }) {
+  if (!reqs) return <Skeleton height={120} radius={14} />;
+  const list = [...(reqs.required_skills ?? [])].sort((a, b) => b.importance - a.importance);
+  const met = list.filter((r) => (mine.get(r.skill_id) ?? 0) >= r.min_proficiency).length;
+  return (
+    <div className="role-fit">
+      <div className="ui-spread">
+        <span className="role-fit__title">{reqs.title}</span>
+        <span className="ui-card__meta ui-num">You meet {met} of {list.length} skills</span>
+      </div>
+      <ProgressBar value={list.length ? (met / list.length) * 100 : 0} label={`Skills met for ${reqs.title}`} />
+      <ul className="role-fit__skills">
+        {list.slice(0, 6).map((r) => {
+          const have = mine.get(r.skill_id) ?? 0;
+          return (
+            <li key={r.skill_id}>
+              <span>{r.name}</span>
+              <LevelMeter have={have} need={r.min_proficiency} label={r.name} />
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 export default function Recommendations() {
   const { me } = useAuth();
   const catalog = useLoad(async () => {
-    const [roles, training, roadmap] = await Promise.all([
+    const [roles, training, roadmap, profile] = await Promise.all([
       api.get<{ roles: RoleSummary[] }>("/roles"),
       api.get<{ training: TrainingSummary[] }>("/training").catch(() => ({ training: [] as TrainingSummary[] })),
       api.get<Roadmap>(`/employees/${me!.employee_id}/roadmap`).catch(() => null),
+      api.get<Profile>(`/employees/${me!.employee_id}/profile`).catch(() => null),
     ]);
-    return { roles: roles.roles, training: training.training, roadmap };
+    return { roles: roles.roles, training: training.training, roadmap, profile };
   }, []);
   const [confirming, setConfirming] = useState(false);
   const [roleId, setRoleId] = useState<number | null>(me?.career_goal_role_id ?? null);
+  const fit = useLoad(async () => (roleId ? api.get<RoleRequirements>(`/roles/${roleId}/requirements`).catch(() => null) : null), [roleId]);
   const [rec, setRec] = useState<RecommendationSet | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -168,29 +276,28 @@ export default function Recommendations() {
 
   const roles = catalog.data?.roles ?? [];
   const courses = new Map((catalog.data?.training ?? []).map((t) => [t.training_id, t]));
-  const families = new Map<string, RoleSummary[]>();
-  for (const r of roles) families.set(r.family, [...(families.get(r.family) ?? []), r]);
+  const mine = new Map((catalog.data?.profile?.skills ?? []).map((sk) => [sk.skill_id, sk.proficiency]));
   const role = roles.find((r) => r.id === roleId);
   const currentRole = roles.find((r) => r.id === current?.target_role_id);
   const currentDone = currentItems.filter((i) => i.status === "completed").length;
 
   return (
     <Page>
-      <PageHeader title="Find your learning path"
+      <PageHeader eyebrow="Learning path" title="Find your learning path"
         lede="Choose the role you want next. We compare it with your skills and rank the courses that close the gap. The ranked courses become your roadmap." />
 
       <Card>
-        <form onSubmit={submit} className="rec-form">
-          <SelectField label="Target role" value={roleId ?? ""} disabled={catalog.loading}
-            onChange={(e) => setRoleId(Number(e.target.value) || null)}>
-            <option value="">Choose a role</option>
-            {[...families.entries()].map(([family, list]) => (
-              <optgroup key={family} label={family}>
-                {list.map((r) => <option key={r.id} value={r.id}>{r.title} (level {r.level})</option>)}
-              </optgroup>
-            ))}
-          </SelectField>
-          <Button type="submit" size="lg" busy={busy} disabled={!roleId || busy}>Get recommendations</Button>
+        <form onSubmit={submit} className="rec-form" aria-label="Target role">
+          {catalog.loading && !roles.length ? <Skeleton height={180} radius={14} /> : (
+            <RolePicker roles={roles} value={roleId} goalId={me?.career_goal_role_id ?? null}
+              currentId={current?.target_role_id ?? null} onChange={setRoleId} />
+          )}
+          {roleId ? (
+            <div className="rec-form__foot">
+              <RoleFit reqs={fit.data ?? null} mine={mine} />
+              <Button type="submit" size="lg" shine busy={busy} disabled={busy}>Get recommendations <IconArrowRight /></Button>
+            </div>
+          ) : <p className="ui-card__meta">Choose a path and a level to see how you compare.</p>}
         </form>
       </Card>
 

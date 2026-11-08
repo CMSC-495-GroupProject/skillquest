@@ -25,7 +25,7 @@ The bar at the top holds the main sections: **Home**, **Roadmap**, **Catalog** a
 
 ### Home
 
-After you log in, **Home** shows how far you are toward your target role, your progress through each milestone, the course to take next (with **Start course** or **Mark complete**), your largest skill gaps (updated as soon as a course raises a skill), every course on your roadmap, your recent activity and your badges.
+After you log in, **Home** shows the hours left and your badge count beside the greeting, then one card: the course to take next, what it teaches and the skill level it takes you to (with **Start course** or **Mark complete**), beside your roadmap progress and the milestones up to your target role. Below it are your courses (switch between **To do** and **Done**; select one to preview it), your largest skill gaps with the course that closes each one, and your badges with progress toward the next.
 
 ![Home](images/09-home.jpg)
 
@@ -37,7 +37,7 @@ The first time you log in, SkillQuest walks you through your skills one area at 
 
 ### 2. Choose a target role
 
-From **Roadmap** (or the empty Home screen), select **Change target role** or **Choose a target role**, pick the role you want, and select **Get recommendations**. Ranking takes a few seconds. The ranked courses become your roadmap. If you already have a roadmap for a different role, SkillQuest shows how many courses it has and asks before replacing it; progress on courses that stay on the list is kept.
+From **Roadmap** (or the empty Home screen), select **Change target role** or **Choose a target role**. Pick a career path, then a level on its ladder (your goal and your current roadmap are marked). Under the ladder you see how many of that role's skills you already meet. Then select **Get recommendations**. Ranking takes a few seconds. The ranked courses become your roadmap. If you already have a roadmap for a different role, SkillQuest shows how many courses it has and asks before replacing it; progress on courses that stay on the list is kept.
 
 You see:
 
@@ -55,15 +55,17 @@ If the suggestions do not fit, or SkillQuest finds a gap no course covers, selec
 
 ### 4. Follow your roadmap
 
-**Roadmap** shows your recommended courses grouped into Foundations, Intermediate and Advanced milestones, each with its own progress bar, and your overall progress in the ring at the top. Each course shows its length and provider and a one-line reason (select **More** for the rest). Select **Start** when you begin a course and **Mark complete** when you finish. Finished milestones fold away; use the arrow to open them again. Completing a course raises the matching skills in your profile, so your next recommendations take your progress into account. A completed course cannot be set back to in progress. A short confirmation appears in the corner after each change, and earning a badge shows a celebration card.
+**Roadmap** starts with one bar showing how far you are through the Foundations, Intermediate and Advanced milestones, with your overall progress in the ring at the top. Below it, each milestone lists its courses along a line: finished ones are checked, the course to take next is raised as a card, and later milestones are dashed. Each course shows its length, provider and the skills it raises (select **Why this course** for the reason). Select **Start** when you begin a course and **Mark complete** when you finish. Finished milestones fold away; use the arrow to open them again. Completing a course raises the matching skills in your profile, so your next recommendations take your progress into account. A completed course cannot be set back to in progress. A short confirmation appears in the corner after each change, and earning a badge shows a celebration card.
 
 ![Roadmap](images/04-roadmap.jpg)
 
 ### 5. Browse the catalog
 
-**Catalog** lists every course. Search by course name, skill or provider, or filter by skill and level. Courses on your roadmap are marked.
+**Catalog** opens with your goal ("Grow toward Data Analyst"), a search box and a **Start here** course picked for that role. Filter by subject area with the pills under it, or by level. Every course is grouped by subject area, and courses on your roadmap are marked. Above the full list, **Recommended for** your role shows courses that close your skill gaps for the role you chose, and **Featured** shows courses that are often on other people's roadmaps. Select any course to preview it: what it teaches compared with your current level, similar courses, and a link to your roadmap or to build a learning path.
 
 ![Catalog](images/11-catalog.jpg)
+
+![Course preview](images/12-catalog-preview.jpg)
 
 ### 6. Your profile: skills and badges
 

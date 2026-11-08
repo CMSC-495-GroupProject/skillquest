@@ -7,6 +7,7 @@ import {
   IconBook, IconChart, IconCompass, IconHome, IconInbox, IconLogOut, IconMap, IconMonitor, IconMoon, IconUser,
   IconSearch, IconSun,
 } from "./icons";
+import { Logo } from "./Logo";
 import { useTheme, type ThemeChoice } from "./theme";
 
 interface NavItem { to: string; label: string; short: string; icon: (p: { size?: number }) => ReactNode }
@@ -104,6 +105,14 @@ export function AppShell() {
   const mainRef = useRef<HTMLElement>(null);
   const nav = me ? NAV[me.role] : [];
   const onLogin = location.pathname === "/login";
+  // the floating bar firms up (stronger edge and shadow) once the page has scrolled under it
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
     <>
@@ -111,9 +120,9 @@ export function AppShell() {
         Skip to content
       </a>
       {!onLogin ? (
-        <header className="shell-header">
+        <header className={scrolled ? "shell-header is-scrolled" : "shell-header"}>
           <div className="ui-container shell-header__inner">
-            <Link to="/" className="shell-brand">SkillQuest</Link>
+            <Link to="/" className="shell-brand"><Logo size={28} /></Link>
             {me ? (
               <nav className="shell-nav" aria-label="Main">
                 {nav.map((n) => <NavLink key={n.to} to={n.to}>{n.label}</NavLink>)}

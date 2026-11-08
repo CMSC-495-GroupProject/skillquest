@@ -6,11 +6,11 @@ import { useAuth } from "../auth/AuthContext";
 import { toApiError, useDraft, useLoad } from "../hooks";
 import {
   BadgeEmblem, Button, ButtonLink, Card, CardHeader, Chip, EmptyState, ErrorNotice, ErrorState, LEVEL_NAMES, LevelMeter,
-  LevelPicker, MeterLegend, Page, PageHeader, PageSkeleton, ProgressBar,
+  LevelPicker, MeterLegend, Page, PageHeader, PageSkeleton, ProgressBar, Stats,
 } from "../ui/components";
 import { IconArrowLeft, IconArrowRight, IconEdit, IconLayers } from "../ui/icons";
 import { useToast } from "../ui/toast";
-import { MILESTONES, shortDate } from "./shared";
+import { badgeProgress, shortDate } from "./shared";
 
 type Levels = Record<number, number>;
 
@@ -154,23 +154,6 @@ const SOURCE_TEXT: Record<SkillSource, string> = {
   self: "Self-rated", assessment: "Assessment", import: "Imported", training: "From a course",
 };
 
-type BadgeProgress = { value: number; max: number; text: string };
-
-/** How close a locked badge is, from the current roadmap. */
-function badgeProgress(code: BadgeInfo["code"], roadmap: Roadmap | null): BadgeProgress | null {
-  const items = roadmap?.items ?? [];
-  if (!items.length) return null;
-  const done = items.filter((i) => i.status === "completed").length;
-  if (code === "first_course") return { value: Math.min(done, 1), max: 1, text: "Complete any course" };
-  if (code === "five_courses") return { value: Math.min(done, 5), max: 5, text: `${Math.min(done, 5)} of 5 courses` };
-  if (code === "roadmap_complete") return { value: done, max: items.length, text: `${done} of ${items.length} roadmap courses` };
-  const best = MILESTONES.map((m) => {
-    const list = items.filter((i) => i.milestone === m);
-    return { m, total: list.length, done: list.filter((i) => i.status === "completed").length };
-  }).filter((x) => x.total).sort((a, b) => b.done / b.total - a.done / a.total)[0];
-  return best ? { value: best.done, max: best.total, text: `${best.m}: ${best.done} of ${best.total}` } : null;
-}
-
 /** Skills, what the target role needs, and badges in one place. Edit mode changes skill levels. */
 export function ProfilePage() {
   const { me } = useAuth();
@@ -239,12 +222,12 @@ export function ProfilePage() {
       <PageHeader eyebrow={role ? `Working toward ${role.title}` : undefined} title="Your profile"
         lede="Your skills, what your target role needs, and the badges you have earned." />
 
-      <div className="profile-stats">
-        <div><span className="stat ui-num">{profile.skills.length}</span><span className="ui-card__meta">skills rated</span></div>
-        <div><span className="stat ui-num">{need.size ? `${met}/${need.size}` : "-"}</span><span className="ui-card__meta">role needs met</span></div>
-        <div><span className="stat ui-num">{done}</span><span className="ui-card__meta">roadmap courses done</span></div>
-        <div><span className="stat ui-num">{earned.size}/{catalog.length}</span><span className="ui-card__meta">badges</span></div>
-      </div>
+      <Stats label="Your profile at a glance" items={[
+        { label: "Skills rated", value: profile.skills.length },
+        { label: "Role needs met", value: need.size ? `${met}/${need.size}` : "-" },
+        { label: "Roadmap courses done", value: done },
+        { label: "Badges", value: `${earned.size}/${catalog.length}` },
+      ]} />
 
       <ErrorNotice error={error} />
 

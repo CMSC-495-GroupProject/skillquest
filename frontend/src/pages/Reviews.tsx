@@ -41,7 +41,7 @@ export function ReviewQueue() {
 
   return (
     <Page>
-      <PageHeader title="Review queue"
+      <PageHeader eyebrow="Manager review" title="Review queue"
         lede="Recommendations the system was unsure about, or that an employee asked a person to check." />
       <div className="ui-spread">
         <Tabs label="Review status" value={status} onChange={(s) => { setStatus(s); setPage(1); }} items={[
@@ -171,7 +171,7 @@ export function ReviewDetail() {
   return (
     <Page>
       <Link to="/reviews" className="ui-card__meta ui-row" style={{ gap: 4 }}><IconArrowLeft size={14} />Review queue</Link>
-      <PageHeader title={`Review for ${name}`} lede={<>Requested {shortDate(detail.created_at)} · <strong>{REASONS[detail.reason]}</strong></>} />
+      <PageHeader eyebrow="Manager review" title={`Review for ${name}`} lede={<>Requested {shortDate(detail.created_at)} · <strong>{REASONS[detail.reason]}</strong></>} />
       <SourceNote source={rec.source} />
       <ErrorNotice error={error} />
 

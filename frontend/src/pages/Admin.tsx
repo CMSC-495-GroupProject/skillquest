@@ -3,7 +3,7 @@ import { api, ApiError } from "../api/client";
 import type { AuditRow, ImportResult, PromptVersion } from "../api/types";
 import { toApiError, useLoad } from "../hooks";
 import {
-  Button, Card, CardHeader, Chip, EmptyState, ErrorNotice, Notice, Page, PageHeader, SelectField, Skeleton,
+  Button, Card, CardHeader, Chip, EmptyState, ErrorNotice, Notice, Page, PageHeader, SelectField, Skeleton, Stats,
 } from "../ui/components";
 import { IconChart, IconCheck, IconFile, IconUpload, IconX } from "../ui/icons";
 import { useToast } from "../ui/toast";
@@ -220,12 +220,14 @@ export default function Admin() {
 
   return (
     <Page>
-      <PageHeader title="Admin" lede="Keep skills and role data current, and check how recommendations are performing." />
+      <PageHeader eyebrow="Administration" title="Admin." dim="Data and model health." lede="Keep skills and role data current, and check how recommendations are performing." />
       <ErrorNotice error={data.error} />
+      <Stats label="Recommendations at a glance" items={[
+        { label: "Recommendations made", value: data.data ? requests : "-" },
+        { label: "Ranked by AI", value: data.data ? `${aiShare}%` : "-" },
+        { label: "Active prompt", value: active?.version ?? "None" },
+      ]} />
       <div className="ui-grid">
-        <Card soft className="ui-span-4"><span className="ui-card__meta">Recommendations made</span><span className="stat ui-num">{data.data ? requests : "-"}</span></Card>
-        <Card soft className="ui-span-4"><span className="ui-card__meta">Ranked by AI</span><span className="stat ui-num">{data.data ? `${aiShare}%` : "-"}</span></Card>
-        <Card soft className="ui-span-4"><span className="ui-card__meta">Active prompt</span><span className="stat">{active?.version ?? "None"}</span></Card>
 
         <ImportCard />
 

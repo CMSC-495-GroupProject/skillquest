@@ -10,7 +10,9 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 - The self-assessment is step by step, one skill area at a time, with a review step.
 - Reviewers search, add and reorder replacement courses and confirm before resolving.
 - Admins can drag and drop CSV files; the audit summary is a chart with a table view.
-- Compact login card. Navigation is now Home, Roadmap, Catalog and Profile; Skills and Achievements are one Profile page with progress toward locked badges.
+- The login page shows the product: the form on the left, a still of the Home page on a grey stage beside it (form only on narrow screens).
+- New logo: two climbing chevrons with a heavier SkillQuest wordmark, also used for the favicon.
+- Navigation is now Home, Roadmap, Catalog and Profile; Skills and Achievements are one Profile page with progress toward locked badges.
 - Asking for recommendations for a different role confirms before replacing the roadmap. Home skill gaps update as soon as a course raises a skill.
 - The reviewer's course picker lists courses that teach the employee's gaps first.
 
@@ -18,6 +20,18 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 - `GET /api/badges` badge catalog; roadmap items include `updated_at` and `completed_at`; profile skills include `category` and `source`; `/api/training` includes each course's description and skills.
 - Automated accessibility checks (axe) in the frontend tests.
 - Searchable course catalog with skill and level filters; the header search uses it.
+- One page structure everywhere: a small label, a large two-tone title, a stats strip where a page has headline numbers, section headings and the same card style; Home, Catalog, Roadmap, Profile and Admin all follow it.
+- Motion and depth across the app: a floating glass top bar, page blocks that rise in one after another, cards that lift on hover, progress bars and rings that fill in, a pulsing in-progress step, and a light sweep on the main button of a page.
+- Catalog with your goal, a Start here course, subject-area filters and every course grouped by area.
+- Login page: one compact black-and-white composition with an illustration (light and dark versions) and a plain sign-in card.
+- SkillQuest logo (an S inside a Q on a rounded tile) in the top bar, on the login page and as the browser icon.
+- Target role is chosen visually: a career path, then a level on its ladder, with how many of the role's skills you already meet.
+- Home opens with one card: the next course (its description, the skill level it takes you to, hours, provider and level) beside roadmap progress and the milestones up to your target role. Courses switch between To do and Done and open their preview; each skill gap names the course that closes it; the next badge shows its progress.
+- Roadmap shows a milestone bar on top and each milestone's courses along a timeline, with the next course raised as a card.
+- Catalog cards show level as dots, the skill each course raises, and a Preview cue on hover; subject-area filters show counts; press / to search.
+- One typeface throughout and a black-and-white palette (no accent colour).
+- Course preview: select a course to see what it teaches against your current levels, similar courses and your roadmap status. The catalog shows **Recommended for** your chosen role and **Featured** courses (most often on roadmaps), in compact cards.
+- `/api/training` includes `learners`, how many people have each course on their roadmap.
 - Downloadable CSV import templates.
 
 ## [0.1.0-alpha] - 2026-11-08
