@@ -10,10 +10,15 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 - The self-assessment is step by step, one skill area at a time, with a review step.
 - Reviewers search, add and reorder replacement courses and confirm before resolving.
 - Admins can drag and drop CSV files; the audit summary is a chart with a table view.
+- Compact login card. Navigation is now Home, Roadmap, Catalog and Profile; Skills and Achievements are one Profile page with progress toward locked badges.
+- Asking for recommendations for a different role confirms before replacing the roadmap. Home skill gaps update as soon as a course raises a skill.
+- The reviewer's course picker lists courses that teach the employee's gaps first.
 
 ### Added
 - `GET /api/badges` badge catalog; roadmap items include `updated_at` and `completed_at`; profile skills include `category` and `source`; `/api/training` includes each course's description and skills.
 - Automated accessibility checks (axe) in the frontend tests.
+- Searchable course catalog with skill and level filters; the header search uses it.
+- Downloadable CSV import templates.
 
 ## [0.1.0-alpha] - 2026-11-08
 
