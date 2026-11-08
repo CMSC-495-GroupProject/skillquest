@@ -11,7 +11,14 @@ from flask import current_app, g
 from skillquest.ai import gaps as gap_rules
 from skillquest.ai.llm import RankedItem, Ranker, RankingRequest, RecommendationError, build_ranker
 from skillquest.db import transaction
-from skillquest.domain import Recommendation, RecommendationSet, SkillGap, TrainingItem
+from skillquest.domain import (
+    EmployeeProfile,
+    Recommendation,
+    RecommendationSet,
+    RoleRequirements,
+    SkillGap,
+    TrainingItem,
+)
 from skillquest.errors import ConflictError, NotFoundError
 from skillquest.repositories.catalog import RoleRepository, SkillRepository, TrainingRepository
 from skillquest.repositories.employees import EmployeeRepository
@@ -31,9 +38,11 @@ def ranker_for_app() -> Ranker | None:
 
 
 class RecommendationService:
-    def __init__(self, conn: sqlite3.Connection, ranker: Ranker | None):
+    def __init__(self, conn: sqlite3.Connection, ranker: Ranker | None, prompt_version: str | None = None):
+        """prompt_version overrides the active prompt (used to evaluate a new version before activation)."""
         self.conn = conn
         self.ranker = ranker
+        self.prompt_version = prompt_version
         self.catalog = TrainingRepository(conn)
 
     def recommend(self, employee_id: int, role_id: int, persist: bool = True) -> RecommendationSet:
@@ -45,21 +54,24 @@ class RecommendationService:
             raise NotFoundError("Role not found.", field="target_role_id")
         if not profile.skills:
             raise ConflictError("Complete the self-assessment first.")
-
-        gaps = gap_rules.analyze_gaps(profile, reqs, self.catalog.covered_levels())
-        names = SkillRepository(self.conn).names()
-        if not gaps:
-            result = RecommendationSet(str(uuid.uuid4()), "rule_based", None, None, False, (), (), NO_GAPS)
-        else:
-            pool = gap_rules.candidates(gaps, self.catalog.teaching([gap.skill_id for gap in gaps]))
-            result = self._rank(gaps, pool, names, reqs.role_id, reqs.title)
+        result = self.recommend_for_profile(profile, reqs)
         if persist:
             self._save(employee_id, role_id, result)
         return result
 
+    def recommend_for_profile(self, profile: EmployeeProfile, reqs: RoleRequirements) -> RecommendationSet:
+        """Ranking without any database writes except the ranking cache."""
+        gaps = gap_rules.analyze_gaps(profile, reqs, self.catalog.covered_levels())
+        if not gaps:
+            return RecommendationSet(str(uuid.uuid4()), "rule_based", None, None, False, (), (), NO_GAPS)
+        names = SkillRepository(self.conn).names()
+        pool = gap_rules.candidates(gaps, self.catalog.teaching([gap.skill_id for gap in gaps]))
+        return self._rank(gaps, pool, names, reqs.role_id, reqs.title)
+
     def _rank(self, gaps: list[SkillGap], pool: list[TrainingItem], names: dict[int, str], role_id: int,
               role_title: str) -> RecommendationSet:
-        prompt = PromptRepository(self.conn).active()
+        prompts = PromptRepository(self.conn)
+        prompt = prompts.get(self.prompt_version) if self.prompt_version else prompts.active()
         prompt_version = prompt["version"] if prompt else None
         by_id = {c.id: c for c in pool}
         chosen: list[tuple[TrainingItem, str]] | None = None
