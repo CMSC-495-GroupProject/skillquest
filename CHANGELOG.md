@@ -2,6 +2,19 @@
 
 All notable changes to SkillQuest. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- New interface across the whole app: a design system with light and dark themes, top navigation with a phone tab bar, and redesigned login, assessment, recommendations, roadmap, achievements, skills, review and admin screens.
+- Employees now land on a new home dashboard showing progress, the next course, skill gaps, recent activity and badges.
+- The self-assessment is step by step, one skill area at a time, with a review step.
+- Reviewers search, add and reorder replacement courses and confirm before resolving.
+- Admins can drag and drop CSV files; the audit summary is a chart with a table view.
+
+### Added
+- `GET /api/badges` badge catalog; roadmap items include `updated_at` and `completed_at`; profile skills include `category` and `source`; `/api/training` includes each course's description and skills.
+- Automated accessibility checks (axe) in the frontend tests.
+
 ## [0.1.0-alpha] - 2026-11-08
 
 Alpha release for CMSC 495 Unit 5. All core MVP features and the AI feature are working.
