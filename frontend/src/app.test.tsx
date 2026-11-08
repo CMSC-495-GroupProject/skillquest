@@ -307,10 +307,15 @@ describe("catalog and target role", () => {
       { id: 2, title: "Data Analyst", family: "Data Analyst", level: 2 },
       { id: 3, title: "Senior Data Analyst", family: "Data Analyst", level: 3 }] } }));
     renderApp("/recommendations");
-    const select = await screen.findByLabelText("Target role");
-    await waitFor(() => expect(select).toBeEnabled());
-    await userEvent.selectOptions(select, "3");
-    await userEvent.click(screen.getByRole("button", { name: "Get recommendations" }));
+    // the career goal's path opens with its level ladder; the roadmap's role is marked
+    const path = await screen.findByRole("radio", { name: "Data Analyst, 2 levels, yours" });
+    expect(path).toHaveAttribute("aria-checked", "true");
+    const ladder = within(screen.getByRole("radiogroup", { name: "Data Analyst levels" }));
+    expect(ladder.getByRole("radio", { name: "Data Analyst, Mid-level, Your roadmap" })).toHaveAttribute("aria-checked", "true");
+    expect(await screen.findByText("You meet 1 of 2 skills")).toBeInTheDocument();
+    await userEvent.click(ladder.getByRole("radio", { name: "Senior Data Analyst, Senior" }));
+    expect(ladder.getByRole("radio", { name: "Senior Data Analyst, Senior" })).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(screen.getByRole("button", { name: /Get recommendations/ }));
     expect(await screen.findByRole("heading", { name: "Replace your roadmap?" })).toBeInTheDocument();
     expect(screen.getByText(/has 3 courses \(1 complete\)/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));

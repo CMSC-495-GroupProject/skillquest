@@ -5,7 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useLoad } from "../hooks";
 import {
   BadgeEmblem, Button, ButtonLink, Card, CardHeader, Chip, EmptyState, ErrorNotice, ErrorState, LevelMeter, MeterLegend,
-  Page, PageHeader, PageSkeleton, ProgressRing, Stats, StatusDot,
+  Page, PageHeader, PageSkeleton, ProgressRing, StatusDot,
 } from "../ui/components";
 import { IconArrowRight, IconCompass } from "../ui/icons";
 import { firstName, greeting, MILESTONES, shortDate, STATUS_TEXT, useProgress } from "./shared";
@@ -81,34 +81,15 @@ export default function Home() {
 
   return (
     <Page>
-      <PageHeader eyebrow={eyebrow} title={hello} dim={`${done} of ${items.length} courses done.`} lede={
-        <>You are {Math.round(roadmap.progress_pct)}% of the way to <strong>{role?.title ?? "your target role"}</strong>.</>
-      } actions={<><ButtonLink to="/catalog" variant="secondary" size="sm">Browse the catalog</ButtonLink>
-        <ProgressRing value={roadmap.progress_pct} label="Roadmap progress" /></>} />
-
-      <Stats label="Your progress" items={[
-        { label: "Courses done", value: `${done}/${items.length}` },
-        { label: "In progress", value: items.filter((i) => i.status === "in_progress").length },
-        { label: "Skill gaps left", value: allGaps.length },
-        { label: "Badges", value: `${badges.length}/${catalog.length}` },
-      ]} />
-
-      <div className="dash-milestones" style={{ gridTemplateColumns: milestones.map((m) => `${m.list.length}fr`).join(" ") }}>
-        {milestones.map((m) => (
-          <div key={m.name} className="dash-milestone">
-            <div className="ui-progress"><span style={{ width: `${(m.done / m.list.length) * 100}%` }} /></div>
-            <div className="ui-spread">
-              <span className={m === current ? "dash-milestone__name is-current" : "dash-milestone__name"}>{m.name}</span>
-              <span className="ui-card__meta ui-num">{m.done}/{m.list.length}</span>
-            </div>
-          </div>
-        ))}
-      </div>
+      <PageHeader eyebrow={eyebrow} title={hello} lede={
+        <>{done} of {items.length} courses done on your way to <strong>{role?.title ?? "your target role"}</strong>.</>
+      } />
 
       <ErrorNotice error={progress.error} />
 
-      <div className="ui-grid">
-        <Card className="ui-span-8 dash-next" label="Up next">
+      {/* the top of the page is one card: what to do next, and how far along you are */}
+      <Card className="dash-hero" label="Up next">
+        <div className="dash-hero__next">
           {next ? (
             <>
               <div className="ui-row">
@@ -118,7 +99,7 @@ export default function Home() {
               </div>
               <h2 className="dash-next__title">{next.title}</h2>
               <p className="ui-muted">{next.reason}</p>
-              <div className="ui-row ui-card__foot" style={{ paddingTop: 6 }}>
+              <div className="ui-row dash-hero__actions">
                 {next.status === "not_started" ? (
                   <Button shine busy={progress.pending === next.training_id}
                     onClick={() => void progress.update(next.training_id, next.title, "in_progress")}>Start course</Button>
@@ -134,23 +115,32 @@ export default function Home() {
               You finished every course on this roadmap.
             </EmptyState>
           )}
-        </Card>
-
-        <Card className="ui-span-4">
-          <CardHeader title="Skill gaps" meta={allGaps.length > gaps.length ? `${allGaps.length - gaps.length} more` : role ? `for ${role.title}` : undefined} />
-          {gaps.length ? (
-            <ul className="ui-list dash-gaps">
-              {gaps.map((g) => (
-                <li key={g.skill_id}>
-                  <div className="ui-spread"><span>{g.name}</span><span className="ui-card__meta ui-num">{g.current} of {g.required}</span></div>
-                  <LevelMeter have={g.current} need={g.required} label={g.name} />
+        </div>
+        <div className="dash-hero__progress">
+          <div className="dash-hero__ring">
+            <ProgressRing value={roadmap.progress_pct} size={84} label="Roadmap progress" />
+            <div>
+              <p className="dash-hero__label">Roadmap progress</p>
+              <p className="ui-card__meta">{allGaps.length} skill {allGaps.length === 1 ? "gap" : "gaps"} left · {badges.length} of {catalog.length} badges</p>
+            </div>
+          </div>
+          <ol className="dash-steps" aria-label="Milestones">
+            {milestones.map((m) => {
+              const state = m.done === m.list.length ? "is-done" : m === current ? "is-current" : "";
+              return (
+                <li key={m.name} className={`dash-step ${state}`}>
+                  <span className="dash-step__dot" aria-hidden="true" />
+                  <span className="dash-step__name">{m.name}</span>
+                  <span className="ui-card__meta ui-num">{m.done}/{m.list.length}</span>
+                  <div className="ui-progress dash-step__bar"><span style={{ width: `${(m.done / m.list.length) * 100}%` }} /></div>
                 </li>
-              ))}
-            </ul>
-          ) : <p className="ui-muted">No gaps left for this role.</p>}
-          <div className="ui-card__foot"><MeterLegend /></div>
-        </Card>
+              );
+            })}
+          </ol>
+        </div>
+      </Card>
 
+      <div className="ui-grid" style={{ alignItems: "start" }}>
         <Card className="ui-span-8" flush>
           <div className="dash-list-head">
             <CardHeader title="Your courses" meta={`${done} of ${items.length} complete`} />
@@ -169,6 +159,20 @@ export default function Home() {
         </Card>
 
         <div className="ui-span-4 ui-stack">
+          <Card>
+            <CardHeader title="Skill gaps" meta={allGaps.length > gaps.length ? `${allGaps.length - gaps.length} more` : role ? `for ${role.title}` : undefined} />
+            {gaps.length ? (
+              <ul className="ui-list dash-gaps">
+                {gaps.map((g) => (
+                  <li key={g.skill_id}>
+                    <div className="ui-spread"><span>{g.name}</span><span className="ui-card__meta ui-num">{g.current} of {g.required}</span></div>
+                    <LevelMeter have={g.current} need={g.required} label={g.name} />
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="ui-muted">No gaps left for this role.</p>}
+            <div className="ui-card__foot"><MeterLegend /></div>
+          </Card>
           <Card>
             <CardHeader title="Recent" />
             {recent.length ? (

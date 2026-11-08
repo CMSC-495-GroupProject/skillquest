@@ -18,10 +18,14 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 - `GET /api/badges` badge catalog; roadmap items include `updated_at` and `completed_at`; profile skills include `category` and `source`; `/api/training` includes each course's description and skills.
 - Automated accessibility checks (axe) in the frontend tests.
 - Searchable course catalog with skill and level filters; the header search uses it.
-- One page structure everywhere: a mono label, a large two-tone title, a stats strip where a page has headline numbers, section headings and the same card style; Home, Catalog, Roadmap, Profile and Admin all follow it.
+- One page structure everywhere: a small label, a large two-tone title, a stats strip where a page has headline numbers, section headings and the same card style; Home, Catalog, Roadmap, Profile and Admin all follow it.
 - Motion and depth across the app: a floating glass top bar, page blocks that rise in one after another, cards that lift on hover, progress bars and rings that fill in, a pulsing in-progress step, and a light sweep on the main button of a page.
 - Catalog with your goal, a Start here course, subject-area filters and every course grouped by area.
-- Login page with an illustrated panel beside the form.
+- Login page: one compact black-and-white composition with an illustration (light and dark versions) and a plain sign-in card.
+- SkillQuest logo (an S inside a Q on a rounded tile) in the top bar, on the login page and as the browser icon.
+- Target role is chosen visually: a career path, then a level on its ladder, with how many of the role's skills you already meet.
+- Home opens with one card: the next course beside roadmap progress and milestones.
+- One typeface throughout and a black-and-white palette (no accent colour).
 - Course preview: select a course to see what it teaches against your current levels, similar courses and your roadmap status. The catalog shows **Recommended for** your chosen role and **Featured** courses (most often on roadmaps), in compact cards.
 - `/api/training` includes `learners`, how many people have each course on their roadmap.
 - Downloadable CSV import templates.

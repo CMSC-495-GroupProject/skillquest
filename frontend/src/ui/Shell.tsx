@@ -7,6 +7,7 @@ import {
   IconBook, IconChart, IconCompass, IconHome, IconInbox, IconLogOut, IconMap, IconMonitor, IconMoon, IconUser,
   IconSearch, IconSun,
 } from "./icons";
+import { Logo } from "./Logo";
 import { useTheme, type ThemeChoice } from "./theme";
 
 interface NavItem { to: string; label: string; short: string; icon: (p: { size?: number }) => ReactNode }
@@ -121,7 +122,7 @@ export function AppShell() {
       {!onLogin ? (
         <header className={scrolled ? "shell-header is-scrolled" : "shell-header"}>
           <div className="ui-container shell-header__inner">
-            <Link to="/" className="shell-brand"><span className="shell-brand__mark" aria-hidden="true">SQ</span>SkillQuest</Link>
+            <Link to="/" className="shell-brand"><Logo size={28} /></Link>
             {me ? (
               <nav className="shell-nav" aria-label="Main">
                 {nav.map((n) => <NavLink key={n.to} to={n.to}>{n.label}</NavLink>)}

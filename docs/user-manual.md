@@ -25,7 +25,7 @@ The bar at the top holds the main sections: **Home**, **Roadmap**, **Catalog** a
 
 ### Home
 
-After you log in, **Home** shows how far you are toward your target role, your progress through each milestone, the course to take next (with **Start course** or **Mark complete**), your largest skill gaps (updated as soon as a course raises a skill), every course on your roadmap, your recent activity and your badges.
+After you log in, **Home** opens with one card: the course to take next (with **Start course** or **Mark complete**) beside your roadmap progress and milestones. Below it are your largest skill gaps (updated as soon as a course raises a skill), every course on your roadmap, your recent activity and your badges.
 
 ![Home](images/09-home.jpg)
 
@@ -37,7 +37,7 @@ The first time you log in, SkillQuest walks you through your skills one area at 
 
 ### 2. Choose a target role
 
-From **Roadmap** (or the empty Home screen), select **Change target role** or **Choose a target role**, pick the role you want, and select **Get recommendations**. Ranking takes a few seconds. The ranked courses become your roadmap. If you already have a roadmap for a different role, SkillQuest shows how many courses it has and asks before replacing it; progress on courses that stay on the list is kept.
+From **Roadmap** (or the empty Home screen), select **Change target role** or **Choose a target role**. Pick a career path, then a level on its ladder (your goal and your current roadmap are marked). Under the ladder you see how many of that role's skills you already meet. Then select **Get recommendations**. Ranking takes a few seconds. The ranked courses become your roadmap. If you already have a roadmap for a different role, SkillQuest shows how many courses it has and asks before replacing it; progress on courses that stay on the list is kept.
 
 You see:
 
