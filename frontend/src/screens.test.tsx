@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { MemoryRouter } from "react-router-dom";
@@ -79,6 +79,10 @@ describe("manager review", () => {
     const { container } = renderAt("/reviews/7");
     expect(await screen.findByRole("heading", { name: "Review for Ana Lopez" })).toBeInTheDocument();
     await noViolations(container);
+    const first = within(screen.getByRole("list", { name: "Matching courses" })).getAllByRole("listitem")[0]!;
+    expect(first).toHaveTextContent("Negotiation Basics");
+    expect(first).toHaveTextContent("Uncovered gap");
+    expect(screen.getByRole("button", { name: "Approve suggestions" })).toHaveClass("ui-btn--secondary");
     await userEvent.type(screen.getByLabelText("Find a course"), "negot");
     await userEvent.click(screen.getByRole("button", { name: /Negotiation Basics/ }));
     await userEvent.clear(screen.getByLabelText("Find a course"));
@@ -106,6 +110,7 @@ describe("admin", () => {
       { applyAccept: false });
     expect(screen.getByRole("alert")).toHaveTextContent("Choose a .csv file.");
     expect(screen.getByRole("button", { name: "Import" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Download skills template" })).toBeInTheDocument();
     await noViolations(container);
   });
 });
