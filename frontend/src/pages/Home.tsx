@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
-import type { Badge, BadgeInfo, RecommendationSet, Roadmap, RoleSummary } from "../api/types";
+import type { Badge, BadgeInfo, Profile, Roadmap, RoleRequirements, RoleSummary } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useLoad } from "../hooks";
 import {
@@ -25,10 +25,15 @@ export default function Home() {
       api.get<{ badges: Badge[] }>(`/employees/${id}/badges`),
       api.get<{ badges: BadgeInfo[] }>("/badges"),
     ]);
-    const rec = roadmap.recommendation_id
-      ? await api.get<RecommendationSet>(`/recommendations/${roadmap.recommendation_id}`).catch(() => null)
-      : null;
-    return { roadmap, roles: roles.roles, badges: badges.badges, catalog: catalog.badges, rec };
+    // Gaps come from the current profile, so they shrink as soon as a course raises a skill.
+    const target = roadmap.target_role_id ?? me!.career_goal_role_id;
+    const [profile, reqs] = target
+      ? await Promise.all([
+        api.get<Profile>(`/employees/${id}/profile`).catch(() => null),
+        api.get<RoleRequirements>(`/roles/${target}/requirements`).catch(() => null),
+      ])
+      : [null, null];
+    return { roadmap, roles: roles.roles, badges: badges.badges, catalog: catalog.badges, profile, reqs };
   }, [id]);
   const progress = useProgress(id, data.reload);
 
@@ -39,7 +44,7 @@ export default function Home() {
   if (data.loading && !data.data) return <PageSkeleton />;
   if (!data.data) return <Page><PageHeader eyebrow={eyebrow} title={hello} /><ErrorState error={data.error} onRetry={data.reload} /></Page>;
 
-  const { roadmap, roles, badges, catalog, rec } = data.data;
+  const { roadmap, roles, badges, catalog, profile, reqs } = data.data;
   const role = roles.find((r) => r.id === roadmap.target_role_id);
   const items = roadmap.items;
 
@@ -64,7 +69,13 @@ export default function Home() {
     return { name: m, list, done: list.filter((i) => i.status === "completed").length };
   }).filter((m) => m.list.length);
   const current = milestones.find((m) => m.done < m.list.length) ?? milestones[milestones.length - 1]!;
-  const gaps = (rec?.gaps ?? []).slice().sort((a, b) => b.gap - a.gap).slice(0, 4);
+  const levels = new Map((profile?.skills ?? []).map((s) => [s.skill_id, s.proficiency]));
+  const allGaps = (reqs?.required_skills ?? [])
+    .map((r) => ({ skill_id: r.skill_id, name: r.name, current: levels.get(r.skill_id) ?? 0, required: r.min_proficiency,
+      importance: r.importance }))
+    .filter((g) => g.current < g.required)
+    .sort((a, b) => b.importance - a.importance || (b.required - b.current) - (a.required - a.current));
+  const gaps = allGaps.slice(0, 4);
   const recent = items.filter((i) => i.updated_at && i.status !== "not_started").sort((a, b) => (b.updated_at! > a.updated_at! ? 1 : -1)).slice(0, 3);
   const earnedIds = new Set(badges.map((b) => b.badge_id));
 
@@ -121,7 +132,7 @@ export default function Home() {
         </Card>
 
         <Card className="ui-span-4">
-          <CardHeader title="Skill gaps" meta={role ? `for ${role.title}` : undefined} />
+          <CardHeader title="Skill gaps" meta={allGaps.length > gaps.length ? `${allGaps.length - gaps.length} more` : role ? `for ${role.title}` : undefined} />
           {gaps.length ? (
             <ul className="ui-list dash-gaps">
               {gaps.map((g) => (

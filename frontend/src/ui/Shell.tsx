@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import type { Me, Role } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ButtonLink, EmptyState, PageSkeleton } from "./components";
 import {
-  IconAward, IconChart, IconCompass, IconHome, IconInbox, IconLayers, IconLogOut, IconMap, IconMonitor, IconMoon,
+  IconAward, IconBook, IconChart, IconCompass, IconHome, IconInbox, IconLayers, IconLogOut, IconMap, IconMonitor, IconMoon,
   IconSearch, IconSun,
 } from "./icons";
 import { useTheme, type ThemeChoice } from "./theme";
@@ -15,7 +15,7 @@ export const NAV: Record<Role, NavItem[]> = {
   employee: [
     { to: "/home", label: "Home", short: "Home", icon: IconHome },
     { to: "/roadmap", label: "Roadmap", short: "Roadmap", icon: IconMap },
-    { to: "/recommendations", label: "Find courses", short: "Courses", icon: IconCompass },
+    { to: "/catalog", label: "Catalog", short: "Catalog", icon: IconBook },
     { to: "/profile", label: "Skills", short: "Skills", icon: IconLayers },
     { to: "/badges", label: "Achievements", short: "Badges", icon: IconAward },
   ],
@@ -83,6 +83,21 @@ function UserMenu({ me, onLogout }: { me: Me; onLogout: () => void }) {
   );
 }
 
+function HeaderSearch() {
+  const navigate = useNavigate();
+  const [q, setQ] = useState("");
+  return (
+    <form role="search" className="shell-search" onSubmit={(e) => {
+      e.preventDefault();
+      navigate(q.trim() ? `/catalog?q=${encodeURIComponent(q.trim())}` : "/catalog");
+      setQ("");
+    }}>
+      <IconSearch size={14} />
+      <input type="search" aria-label="Search courses" placeholder="Search courses" value={q} onChange={(e) => setQ(e.target.value)} />
+    </form>
+  );
+}
+
 /** Top bar with pill navigation on wide screens, bottom tab bar on phones. */
 export function AppShell() {
   const { me, logout } = useAuth();
@@ -107,11 +122,7 @@ export function AppShell() {
             ) : null}
             {me ? (
               <div className="shell-tools">
-                {me.role === "employee" ? (
-                  <Link to="/recommendations" className="ui-search" aria-label="Find courses">
-                    <IconSearch size={14} /> <span>Find a course</span>
-                  </Link>
-                ) : null}
+                {me.role === "employee" && location.pathname !== "/catalog" ? <HeaderSearch /> : null}
                 <UserMenu me={me} onLogout={logout} />
               </div>
             ) : null}

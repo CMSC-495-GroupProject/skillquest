@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { EscalationReason, RecommendationSet, RoleSummary, TrainingSummary } from "../api/types";
+import type { EscalationReason, RecommendationSet, Roadmap, RoleSummary, TrainingSummary } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { toApiError, useDraft, useLoad } from "../hooks";
 import {
-  Button, ButtonLink, Card, CardHeader, Chip, ErrorNotice, Notice, Page, PageHeader, SelectField, Skeleton, TextArea,
+  Button, ButtonLink, Card, CardHeader, Chip, ConfirmDialog, ErrorNotice, Notice, Page, PageHeader, SelectField, Skeleton, TextArea,
 } from "../ui/components";
-import { IconArrowRight, IconCheck } from "../ui/icons";
+import { IconArrowRight, IconCheck, IconThumbDown, IconThumbUp } from "../ui/icons";
 import { useToast } from "../ui/toast";
 
 export function SourceNote({ source }: { source: RecommendationSet["source"] }) {
@@ -59,8 +59,10 @@ function Feedback({ recId, trainingId }: { recId: string; trainingId: number }) 
   return (
     <span className="ui-row" style={{ gap: 4 }}>
       <span className="ui-card__meta" style={{ marginRight: 4 }}>Useful?</span>
-      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void send("helpful")}>Helpful</Button>
-      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void send("not_helpful")}>Not helpful</Button>
+      <Button size="sm" variant="ghost" className="ui-btn--icon" disabled={busy} onClick={() => void send("helpful")}
+        aria-label="Helpful" title="Helpful"><IconThumbUp /></Button>
+      <Button size="sm" variant="ghost" className="ui-btn--icon" disabled={busy} onClick={() => void send("not_helpful")}
+        aria-label="Not helpful" title="Not helpful"><IconThumbDown /></Button>
     </span>
   );
 }
@@ -125,24 +127,38 @@ function ResultsSkeleton() {
 export default function Recommendations() {
   const { me } = useAuth();
   const catalog = useLoad(async () => {
-    const [roles, training] = await Promise.all([
+    const [roles, training, roadmap] = await Promise.all([
       api.get<{ roles: RoleSummary[] }>("/roles"),
       api.get<{ training: TrainingSummary[] }>("/training").catch(() => ({ training: [] as TrainingSummary[] })),
+      api.get<Roadmap>(`/employees/${me!.employee_id}/roadmap`).catch(() => null),
     ]);
-    return { roles: roles.roles, training: training.training };
+    return { roles: roles.roles, training: training.training, roadmap };
   }, []);
+  const [confirming, setConfirming] = useState(false);
   const [roleId, setRoleId] = useState<number | null>(me?.career_goal_role_id ?? null);
   const [rec, setRec] = useState<RecommendationSet | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function submit(e: FormEvent) {
+  const current = catalog.data?.roadmap;
+  const currentItems = current?.items ?? [];
+
+  function submit(e: FormEvent) {
     e.preventDefault();
+    if (!roleId) return;
+    // Asking for a different role replaces the roadmap, so confirm first. Re-ranking the same role refreshes it.
+    if (currentItems.length && roleId !== current?.target_role_id) setConfirming(true);
+    else void run();
+  }
+
+  async function run() {
+    setConfirming(false);
     if (!roleId) return;
     setBusy(true);
     setError(null);
     try {
       setRec(await api.post<RecommendationSet>("/recommendations", { employee_id: me!.employee_id, target_role_id: roleId }));
+      catalog.reload();
     } catch (err) {
       setError(toApiError(err));
     } finally {
@@ -155,11 +171,13 @@ export default function Recommendations() {
   const families = new Map<string, RoleSummary[]>();
   for (const r of roles) families.set(r.family, [...(families.get(r.family) ?? []), r]);
   const role = roles.find((r) => r.id === roleId);
+  const currentRole = roles.find((r) => r.id === current?.target_role_id);
+  const currentDone = currentItems.filter((i) => i.status === "completed").length;
 
   return (
     <Page>
       <PageHeader title="Find your learning path"
-        lede="Choose the role you want next. We compare it with your skills and rank the courses that close the gap." />
+        lede="Choose the role you want next. We compare it with your skills and rank the courses that close the gap. The ranked courses become your roadmap." />
 
       <Card>
         <form onSubmit={submit} className="rec-form">
@@ -183,6 +201,7 @@ export default function Recommendations() {
       {rec && !busy ? (
         <>
           <SourceNote source={rec.source} />
+          {rec.recommendations.length ? <Notice kind="success">These courses are now your roadmap{role ? ` for ${role.title}` : ""}.</Notice> : null}
           {rec.message ? <Notice kind={rec.gaps.length ? "warning" : "success"}>{rec.message}</Notice> : null}
           <div className="ui-grid" style={{ alignItems: "start" }}>
             {rec.gaps.length ? (
@@ -229,6 +248,11 @@ export default function Recommendations() {
           ) : null}
         </>
       ) : null}
+      <ConfirmDialog open={confirming} title="Replace your roadmap?" confirmLabel="Get new recommendations"
+        onCancel={() => setConfirming(false)} onConfirm={() => void run()}>
+        Your {currentRole ? `${currentRole.title} ` : ""}roadmap has {currentItems.length} courses ({currentDone} complete).
+        New recommendations{role ? ` for ${role.title}` : ""} replace it. Progress on courses that stay on the list is kept.
+      </ConfirmDialog>
     </Page>
   );
 }
