@@ -3,10 +3,12 @@ import pytest
 from skillquest import create_app, db, seed
 from skillquest.config import Settings
 
+SECRET = "test-secret-key-that-is-at-least-32-bytes"
+
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(database=str(tmp_path / "test.db"), secret_key="test-secret", llm_mode="fake",
+    return Settings(database=str(tmp_path / "test.db"), secret_key=SECRET, llm_mode="fake",
                     frontend_dist=str(tmp_path / "no-dist"), testing=True)
 
 
