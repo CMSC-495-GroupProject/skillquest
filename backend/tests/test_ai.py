@@ -242,3 +242,18 @@ def test_recommendations_endpoint_rules(client, auth):
     resp = client.post("/api/recommendations", headers=h, json={"employee_id": 1, "target_role_id": 2})
     assert resp.status_code == 409 and resp.get_json()["error"]["message"] == "Complete the self-assessment first."
     assert client.get("/api/recommendations/nope", headers=h).status_code == 404
+
+
+def test_reason_that_leaks_a_course_id_is_replaced(conn, app):
+    _with_skills(conn)
+
+    class Leaky(FakeRanker):
+        def rank(self, request):
+            items = super().rank(request)
+            items[0] = items[0].model_copy(update={"reason": "Overlaps with course 35, so skip it."})
+            return items
+
+    with app.test_request_context():
+        result = RecommendationService(conn, Leaky()).recommend(1, 2, persist=False)
+    assert result.source == "model"
+    assert "35" not in result.recommendations[0].reason and result.recommendations[0].reason.startswith("Raises")
