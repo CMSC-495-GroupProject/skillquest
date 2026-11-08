@@ -6,7 +6,7 @@ import { useAuth } from "../auth/AuthContext";
 import { toApiError, useDraft, useLoad } from "../hooks";
 import {
   BadgeEmblem, Button, ButtonLink, Card, CardHeader, Chip, EmptyState, ErrorNotice, ErrorState, LEVEL_NAMES, LevelMeter,
-  LevelPicker, MeterLegend, Page, PageHeader, PageSkeleton, ProgressBar,
+  LevelPicker, MeterLegend, Page, PageHeader, PageSkeleton, ProgressBar, Stats,
 } from "../ui/components";
 import { IconArrowLeft, IconArrowRight, IconEdit, IconLayers } from "../ui/icons";
 import { useToast } from "../ui/toast";
@@ -239,12 +239,12 @@ export function ProfilePage() {
       <PageHeader eyebrow={role ? `Working toward ${role.title}` : undefined} title="Your profile"
         lede="Your skills, what your target role needs, and the badges you have earned." />
 
-      <div className="profile-stats">
-        <div><span className="stat ui-num">{profile.skills.length}</span><span className="ui-card__meta">skills rated</span></div>
-        <div><span className="stat ui-num">{need.size ? `${met}/${need.size}` : "-"}</span><span className="ui-card__meta">role needs met</span></div>
-        <div><span className="stat ui-num">{done}</span><span className="ui-card__meta">roadmap courses done</span></div>
-        <div><span className="stat ui-num">{earned.size}/{catalog.length}</span><span className="ui-card__meta">badges</span></div>
-      </div>
+      <Stats label="Your profile at a glance" items={[
+        { label: "Skills rated", value: profile.skills.length },
+        { label: "Role needs met", value: need.size ? `${met}/${need.size}` : "-" },
+        { label: "Roadmap courses done", value: done },
+        { label: "Badges", value: `${earned.size}/${catalog.length}` },
+      ]} />
 
       <ErrorNotice error={error} />
 

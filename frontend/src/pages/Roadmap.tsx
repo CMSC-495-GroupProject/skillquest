@@ -89,12 +89,11 @@ export default function Roadmap() {
 
   return (
     <Page>
-      <div className="dash-head">
-        <PageHeader eyebrow={role ? `Target role: ${role.title}` : undefined} title="Your roadmap"
-          lede={<>{done} of {items.length} courses complete.{hoursLeft ? ` About ${hoursLeft} hours to go.` : done === items.length ? " Every course is done." : ""}</>}
-          actions={<ButtonLink to="/recommendations" variant="secondary" size="sm">Change target role</ButtonLink>} />
-        <ProgressRing value={roadmap.progress_pct} label="Roadmap progress" />
-      </div>
+      <PageHeader eyebrow={role ? `Target role: ${role.title}` : undefined} title="Your roadmap."
+        dim={hoursLeft ? `About ${hoursLeft} hours to go.` : done === items.length ? "Every course is done." : undefined}
+        lede={<>{done} of {items.length} courses complete.</>}
+        actions={<><ButtonLink to="/recommendations" variant="secondary" size="sm">Change target role</ButtonLink>
+          <ProgressRing value={roadmap.progress_pct} label="Roadmap progress" /></>} />
 
       {roadmap.updated_by_reviewer ? <Notice>Your reviewer updated this roadmap.</Notice> : null}
       {roadmap.source === "rule_based" ? (

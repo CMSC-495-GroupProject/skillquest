@@ -125,8 +125,9 @@ export default function Login() {
         <form className="login__card" onSubmit={submit} noValidate>
           <div className="login__card-head">
             <span className="login__mark login__mark--small" aria-hidden="true">SQ</span>
+            <p className="ui-eyebrow" style={{ margin: 0 }}>Welcome back</p>
             <h1 className="login__title">Log in to SkillQuest</h1>
-            <p className="ui-card__meta">Welcome back. Pick up where you left off.</p>
+            <p className="ui-card__meta">Pick up where you left off.</p>
           </div>
           {params.get("expired") ? <Notice kind="warning">Your session expired. Log in again to continue.</Notice> : null}
           {error && !error.field ? <ErrorNotice error={error} /> : null}

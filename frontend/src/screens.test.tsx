@@ -124,7 +124,7 @@ describe("accessibility", () => {
       "/skills": { body: { skills: [{ id: 5, name: "SQL", category: "Data" }, { id: 9, name: "Negotiation", category: "Business" }] } },
     });
     const { container } = renderAt("/catalog");
-    expect(await screen.findByRole("heading", { name: "Find your next course", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Find your next course\./, level: 1 })).toBeInTheDocument();
     await noViolations(container);
     await userEvent.click(within(screen.getByRole("region", { name: "Data" })).getByRole("button", { name: "SQL Fundamentals" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();

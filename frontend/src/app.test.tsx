@@ -135,7 +135,7 @@ describe("routing", () => {
     tokenStore.set("tok");
     mockFetch(employeeApi());
     renderApp("/reviews");
-    expect(await screen.findByRole("heading", { name: /, Ana\.$/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /, Ana\./ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Review queue" })).not.toBeInTheDocument();
   });
 
@@ -253,7 +253,7 @@ describe("catalog and target role", () => {
     mockFetch(employeeApi());
     renderApp("/home");
     await userEvent.type(await screen.findByRole("searchbox", { name: "Search courses" }), "negotiation{enter}");
-    expect(await screen.findByRole("heading", { name: "Grow toward Data Analyst", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Grow toward Data Analyst\./, level: 1 })).toBeInTheDocument();
     const results = within(screen.getByRole("list", { name: "Courses" }));
     expect(results.getByText("Negotiation Basics")).toBeInTheDocument();
     expect(results.queryByText("SQL Fundamentals")).not.toBeInTheDocument();
@@ -276,7 +276,7 @@ describe("catalog and target role", () => {
         description: "More statistics.", learners: 0, skills: [{ skill_id: 7, name: "Statistics", raises_to: 4 }] },
     ] } }));
     renderApp("/catalog");
-    const spot = within(await screen.findByRole("complementary", { name: "Spotlight course" }));
+    const spot = within(await screen.findByRole("article", { name: "Spotlight course" }));
     expect(spot.getByRole("heading", { name: "Statistics Essentials" })).toBeInTheDocument();
     expect(spot.getByText("Raises Statistics 1 to 3")).toBeInTheDocument();
     const forYou = within(screen.getByRole("region", { name: "Recommended for Data Analyst" }));

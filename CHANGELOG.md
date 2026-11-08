@@ -18,7 +18,9 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 - `GET /api/badges` badge catalog; roadmap items include `updated_at` and `completed_at`; profile skills include `category` and `source`; `/api/training` includes each course's description and skills.
 - Automated accessibility checks (axe) in the frontend tests.
 - Searchable course catalog with skill and level filters; the header search uses it.
-- Catalog hero with your goal, search and a spotlight course; subject-area filters and covers; all courses grouped by area.
+- One page structure everywhere: a mono label, a large two-tone title, a stats strip where a page has headline numbers, section headings and the same card style; Home, Catalog, Roadmap, Profile and Admin all follow it.
+- Motion and depth across the app: a floating glass top bar, page blocks that rise in one after another, cards that lift on hover, progress bars and rings that fill in, a pulsing in-progress step, and a light sweep on the main button of a page.
+- Catalog with your goal, a Start here course, subject-area filters and every course grouped by area.
 - Login page with an illustrated panel beside the form.
 - Course preview: select a course to see what it teaches against your current levels, similar courses and your roadmap status. The catalog shows **Recommended for** your chosen role and **Featured** courses (most often on roadmaps), in compact cards.
 - `/api/training` includes `learners`, how many people have each course on their roadmap.

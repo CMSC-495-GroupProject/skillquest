@@ -5,7 +5,8 @@ import type { Profile, Roadmap, RoleRequirements, Skill, Status, TrainingSummary
 import { useAuth } from "../auth/AuthContext";
 import { useLoad } from "../hooks";
 import {
-  Button, ButtonLink, Card, Chip, EmptyState, ErrorState, LevelMeter, Page, PageSkeleton, SelectField, Sheet,
+  Button, ButtonLink, Card, Chip, EmptyState, ErrorState, LevelMeter, Page, PageHeader, PageSkeleton, SectionHead, SelectField,
+  Sheet, Stats, TextField,
 } from "../ui/components";
 import {
   IconArrowRight, IconAward, IconBriefcase, IconChart, IconChat, IconCode, IconCompass, IconLayers, IconSearch,
@@ -70,15 +71,16 @@ function StatusChip({ status }: { status?: Status }) {
   return <Chip tone={status === "completed" ? "success" : "strong"}>{status === "completed" ? "Completed" : "On roadmap"}</Chip>;
 }
 
-function Cover({ area, level, status, large }: { area: string; level: number; status?: Status; large?: boolean }) {
+/** The course's subject area, level and roadmap status in one quiet row (cards, the spotlight and the preview). */
+function AreaRow({ area, level, status }: { area: string; level: number; status?: Status }) {
   const Icon = AREA_ICON[area] ?? IconCompass;
   return (
-    <div className={`cat-cover${large ? " cat-cover--lg" : ""}`}>
-      <span className="cat-cover__icon" aria-hidden="true"><Icon size={large ? 22 : 16} /></span>
-      <span className="cat-cover__area">{area}</span>
-      <span className="cat-cover__end">
+    <div className={`cat-meta ${areaClass(area)}`}>
+      <span className="cat-meta__icon" aria-hidden="true"><Icon size={14} /></span>
+      <span className="cat-meta__area">{area}</span>
+      <span className="cat-meta__end">
         <StatusChip status={status} />
-        <span className="cat-cover__level" title={`Level ${level}`}>L{level}</span>
+        <span className="cat-meta__level" title={`Level ${level}`}>L{level}</span>
       </span>
     </div>
   );
@@ -88,30 +90,24 @@ function CourseCard({ course, area, status, note, onOpen }: {
   course: TrainingSummary; area: string; status?: Status; note?: string; onOpen: (id: number) => void;
 }) {
   return (
-    <article className={`cat-card ${areaClass(area)}`}>
-      <Cover area={area} level={course.level} status={status} />
-      <div className="cat-card__body">
-        <h3 className="cat-card__title">
-          <button type="button" className="cat-card__open" aria-haspopup="dialog" onClick={() => onOpen(course.training_id)}>
-            {course.title}
-          </button>
-        </h3>
-        {note ? <p className="cat-card__note">{note}</p>
-          : course.description ? <p className="cat-card__desc">{course.description}</p> : null}
-        <p className="cat-card__foot">{course.hours} h · {course.provider}</p>
-      </div>
-    </article>
+    <Card as="article" className="ui-card--link cat-card">
+      <AreaRow area={area} level={course.level} status={status} />
+      <h3 className="cat-card__title">
+        <button type="button" className="cat-card__open" aria-haspopup="dialog" onClick={() => onOpen(course.training_id)}>
+          {course.title}
+        </button>
+      </h3>
+      {note ? <p className="cat-card__note">{note}</p>
+        : course.description ? <p className="cat-card__desc">{course.description}</p> : null}
+      <p className="cat-card__foot">{course.hours} h · {course.provider}</p>
+    </Card>
   );
 }
 
-function Shelf({ title, icon, lede, children }: { title: string; icon: ReactNode; lede?: string; children: ReactNode }) {
+function Shelf({ title, icon, meta, children }: { title: string; icon: ReactNode; meta?: string; children: ReactNode }) {
   return (
     <section className="cat-shelf" aria-label={title}>
-      <div className="cat-shelf__head">
-        <span className="cat-shelf__icon" aria-hidden="true">{icon}</span>
-        <h2 className="cat-shelf__title">{title}</h2>
-        {lede ? <p className="cat-shelf__lede">{lede}</p> : null}
-      </div>
+      <SectionHead title={title} icon={icon} meta={meta} />
       {children}
     </section>
   );
@@ -131,7 +127,7 @@ function Preview({ course, area, courses, status, mine, why, employee, onOpen, o
       eyebrow={course ? `${course.provider} · Level ${course.level} · ${course.hours} hours` : null}>
       {course ? (
         <>
-          <div className={areaClass(area)}><Cover area={area} level={course.level} status={status} large /></div>
+          <AreaRow area={area} level={course.level} status={status} />
           {course.learners ? <p className="ui-card__meta">{course.learners} {course.learners === 1 ? "person has" : "people have"} this on their roadmap</p> : null}
           {course.description ? <p className="ui-muted">{course.description}</p> : null}
           {why ? <p className="cat-card__note">{why}</p> : null}
@@ -183,7 +179,7 @@ function Preview({ course, area, courses, status, mine, why, employee, onOpen, o
   );
 }
 
-/** The course catalog: a hero with search and a spotlight course, area filters, shelves, and every course by area. */
+/** The course catalog, on the shared page structure: header, toolbar, stats, a spotlight, shelves, every course by area. */
 export default function Catalog() {
   const { me } = useAuth();
   const employee = me?.role === "employee";
@@ -205,7 +201,7 @@ export default function Catalog() {
   }, [me?.employee_id]);
 
   if (data.loading && !data.data) return <PageSkeleton />;
-  if (!data.data) return <Page><h1 className="ui-title">Course catalog</h1><ErrorState error={data.error} onRetry={data.reload} /></Page>;
+  if (!data.data) return <Page><PageHeader eyebrow="Course catalog" title="Find your next course." /><ErrorState error={data.error} onRetry={data.reload} /></Page>;
 
   const { courses, skills, roadmap, profile, reqs } = data.data;
   const categories = new Map(skills.map((s) => [s.id, s.category]));
@@ -253,47 +249,20 @@ export default function Catalog() {
 
   return (
     <Page>
-      <section className="cat-hero">
-        <div className="cat-hero__main">
-          <p className="cat-hero__eyebrow">Course catalog</p>
-          <h1 className="cat-hero__title">{reqs ? `Grow toward ${reqs.title}` : "Find your next course"}</h1>
-          <p className="cat-hero__lede">
-            {reqs && gapCount ? `${gapCount} skill ${gapCount === 1 ? "gap" : "gaps"} to close. Start with the courses picked for you, or search everything.`
-              : `${courses.length} courses from your organization, by subject area.`}
-          </p>
-          <label className="cat-search">
-            <IconSearch size={18} />
-            <span className="sr-only">Search courses</span>
-            <input type="search" placeholder="Search by course, skill or provider" value={query}
-              onChange={(e) => search(e.target.value)} />
-          </label>
-          <dl className="cat-hero__stats">
-            <div><dt>Courses</dt><dd className="ui-num">{courses.length}</dd></div>
-            <div><dt>Subject areas</dt><dd className="ui-num">{areas.length}</dd></div>
-            {roadmap?.items.length ? <div><dt>On your roadmap</dt><dd className="ui-num">{roadmap.items.length - done}</dd></div> : null}
-            {done ? <div><dt>Completed</dt><dd className="ui-num">{done}</dd></div> : null}
-          </dl>
-        </div>
-        {spotlight ? (
-          <aside className={`cat-spot ${areaClass(areaFor(spotlight.course))}`} aria-label="Spotlight course">
-            <Cover area={areaFor(spotlight.course)} level={spotlight.course.level} status={onRoadmap.get(spotlight.course.training_id)} large />
-            <div className="cat-spot__body">
-              <p className="cat-hero__eyebrow">{forYou[0] ? "Start here" : "Featured"}</p>
-              <h2 className="cat-spot__title">{spotlight.course.title}</h2>
-              {spotlight.reason ? <p className="cat-card__note">{spotlight.reason}</p>
-                : <p className="cat-card__desc">{spotlight.course.description}</p>}
-              <p className="cat-card__foot">{spotlight.course.hours} h · {spotlight.course.provider}</p>
-              <div>
-                <Button onClick={() => openCourse(spotlight.course.training_id)} aria-haspopup="dialog">
-                  Preview course <IconArrowRight />
-                </Button>
-              </div>
-            </div>
-          </aside>
-        ) : null}
-      </section>
+      <PageHeader eyebrow="Course catalog"
+        title={reqs ? `Grow toward ${reqs.title}.` : "Find your next course."}
+        dim={reqs && gapCount ? `${gapCount} skill ${gapCount === 1 ? "gap" : "gaps"} to close.` : `${courses.length} courses.`}
+        lede="Start with the courses picked for your role, or search and filter everything. Select a course to preview it." />
 
-      <div className="cat-bar">
+      <Card className="cat-tools">
+        <div className="cat-tools__row">
+          <TextField label="Search courses" hideLabel type="search" placeholder="Search by course, skill or provider"
+            value={query} onChange={(e) => search(e.target.value)}
+            trailing={<span className="field-icon"><IconSearch size={15} /></span>} />
+          <SelectField label="Level" hideLabel value={level} onChange={(e) => setLevel(Number(e.target.value))}>
+            {LEVELS.map((l, i) => <option key={l} value={i}>{l}</option>)}
+          </SelectField>
+        </div>
         <div className="cat-pills" role="group" aria-label="Subject area">
           <button type="button" className="cat-pill" aria-pressed={!area} onClick={() => setArea("")}>All</button>
           {areas.map((a) => (
@@ -301,22 +270,56 @@ export default function Catalog() {
               onClick={() => setArea(area === a ? "" : a)}>{a}</button>
           ))}
         </div>
-        <SelectField label="Level" hideLabel value={level} onChange={(e) => setLevel(Number(e.target.value))}>
-          {LEVELS.map((l, i) => <option key={l} value={i}>{l}</option>)}
-        </SelectField>
-      </div>
+      </Card>
+
+      <Stats label="Catalog at a glance" items={[
+        { label: "Courses", value: courses.length },
+        { label: "Subject areas", value: areas.length },
+        { label: "On your roadmap", value: roadmap?.items.length ? roadmap.items.length - done : 0 },
+        { label: "Completed", value: done },
+      ]} />
+
+      {!filtering && spotlight ? (
+        <section className="cat-shelf" aria-label="Start here">
+          <SectionHead title={forYou[0] ? "Start here" : "Featured pick"} icon={<IconArrowRight size={15} />}
+            meta={forYou[0] && reqs ? `The biggest step toward ${reqs.title}` : undefined} />
+          <Card as="article" className="cat-spot" label="Spotlight course">
+            <div className="cat-spot__main">
+              <AreaRow area={areaFor(spotlight.course)} level={spotlight.course.level} status={onRoadmap.get(spotlight.course.training_id)} />
+              <h3 className="cat-spot__title">{spotlight.course.title}</h3>
+              {spotlight.reason ? <p className="cat-card__note">{spotlight.reason}</p> : null}
+              <p className="ui-muted">{spotlight.course.description}</p>
+              <p className="cat-card__foot">{spotlight.course.hours} h · {spotlight.course.provider}</p>
+              <div><Button shine onClick={() => openCourse(spotlight.course.training_id)} aria-haspopup="dialog">Preview course <IconArrowRight /></Button></div>
+            </div>
+            {spotlight.course.skills.length ? (
+              <ul className="ui-list cat-spot__skills" aria-label="What it builds">
+                {spotlight.course.skills.map((sk) => {
+                  const have = mine.get(sk.skill_id) ?? 0;
+                  return (
+                    <li key={sk.skill_id}>
+                      <div className="ui-spread"><span>{sk.name}</span><span className="ui-card__meta ui-num">{employee ? `You ${have} → ${sk.raises_to}` : `Up to ${sk.raises_to}`}</span></div>
+                      <LevelMeter have={employee ? have : 0} need={sk.raises_to} label={sk.name} />
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </Card>
+        </section>
+      ) : null}
 
       {!filtering ? (
         <>
           {restForYou.length ? (
             <Shelf title={reqs ? `Recommended for ${reqs.title}` : "Recommended for you"} icon={<IconCompass size={15} />}
-              lede="From the role you chose and your skills">
+              meta="From the role you chose and your skills">
               {grid(restForYou.map((p) => p.course), new Map(restForYou.map((p) => [p.course.training_id, p.reason])))}
             </Shelf>
           ) : null}
           {top.length ? (
             <Shelf title="Featured" icon={<IconAward size={15} />}
-              lede={top.some((c) => c.learners) ? "Most often on roadmaps in your organization" : "Good places to start"}>
+              meta={top.some((c) => c.learners) ? "Most often on roadmaps in your organization" : "Good places to start"}>
               {grid(top, new Map(top.filter((c) => c.learners).map((c) => [c.training_id, `${c.learners} ${c.learners === 1 ? "learner" : "learners"}`])))}
             </Shelf>
           ) : null}
@@ -324,12 +327,8 @@ export default function Catalog() {
       ) : null}
 
       <section className="cat-shelf" aria-label="All courses">
-        <div className="cat-shelf__head">
-          <h2 className="cat-shelf__title">{filtering ? "Results" : "All courses"}</h2>
-          <p className="cat-shelf__lede" role="status">
-            {shown.length === courses.length ? `${shown.length} courses` : `${shown.length} of ${courses.length} courses`}
-          </p>
-        </div>
+        <SectionHead title={filtering ? "Results" : "All courses"} icon={<IconSearch size={15} />}
+          meta={<span role="status">{shown.length === courses.length ? `${shown.length} courses` : `${shown.length} of ${courses.length} courses`}</span>} />
         {!shown.length ? (
           <Card>
             <EmptyState icon={<IconSearch size={22} />} title="No courses match"

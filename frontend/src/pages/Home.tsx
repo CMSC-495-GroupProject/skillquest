@@ -5,7 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useLoad } from "../hooks";
 import {
   BadgeEmblem, Button, ButtonLink, Card, CardHeader, Chip, EmptyState, ErrorNotice, ErrorState, LevelMeter, MeterLegend,
-  Page, PageHeader, PageSkeleton, ProgressRing, StatusDot,
+  Page, PageHeader, PageSkeleton, ProgressRing, Stats, StatusDot,
 } from "../ui/components";
 import { IconArrowRight, IconCompass } from "../ui/icons";
 import { firstName, greeting, MILESTONES, shortDate, STATUS_TEXT, useProgress } from "./shared";
@@ -81,12 +81,17 @@ export default function Home() {
 
   return (
     <Page>
-      <div className="dash-head">
-        <PageHeader eyebrow={eyebrow} title={hello} lede={
-          <>You are {Math.round(roadmap.progress_pct)}% of the way to <strong>{role?.title ?? "your target role"}</strong>. {done} of {items.length} courses done.</>
-        } />
-        <ProgressRing value={roadmap.progress_pct} label="Roadmap progress" />
-      </div>
+      <PageHeader eyebrow={eyebrow} title={hello} dim={`${done} of ${items.length} courses done.`} lede={
+        <>You are {Math.round(roadmap.progress_pct)}% of the way to <strong>{role?.title ?? "your target role"}</strong>.</>
+      } actions={<><ButtonLink to="/catalog" variant="secondary" size="sm">Browse the catalog</ButtonLink>
+        <ProgressRing value={roadmap.progress_pct} label="Roadmap progress" /></>} />
+
+      <Stats label="Your progress" items={[
+        { label: "Courses done", value: `${done}/${items.length}` },
+        { label: "In progress", value: items.filter((i) => i.status === "in_progress").length },
+        { label: "Skill gaps left", value: allGaps.length },
+        { label: "Badges", value: `${badges.length}/${catalog.length}` },
+      ]} />
 
       <div className="dash-milestones" style={{ gridTemplateColumns: milestones.map((m) => `${m.list.length}fr`).join(" ") }}>
         {milestones.map((m) => (
@@ -103,22 +108,22 @@ export default function Home() {
       <ErrorNotice error={progress.error} />
 
       <div className="ui-grid">
-        <Card soft className="ui-span-8" label="Up next">
+        <Card className="ui-span-8 dash-next" label="Up next">
           {next ? (
             <>
               <div className="ui-row">
-                <Chip onFill tone="strong">Up next</Chip>
-                <Chip onFill>{next.milestone}</Chip>
-                {next.status === "in_progress" ? <Chip onFill>{STATUS_TEXT.in_progress}</Chip> : null}
+                <span className="ui-eyebrow" style={{ margin: 0 }}>Up next</span>
+                <Chip>{next.milestone}</Chip>
+                {next.status === "in_progress" ? <Chip tone="strong">{STATUS_TEXT.in_progress}</Chip> : null}
               </div>
               <h2 className="dash-next__title">{next.title}</h2>
               <p className="ui-muted">{next.reason}</p>
               <div className="ui-row ui-card__foot" style={{ paddingTop: 6 }}>
                 {next.status === "not_started" ? (
-                  <Button busy={progress.pending === next.training_id}
+                  <Button shine busy={progress.pending === next.training_id}
                     onClick={() => void progress.update(next.training_id, next.title, "in_progress")}>Start course</Button>
                 ) : (
-                  <Button busy={progress.pending === next.training_id}
+                  <Button shine busy={progress.pending === next.training_id}
                     onClick={() => void progress.update(next.training_id, next.title, "completed")}>Mark complete</Button>
                 )}
                 <ButtonLink to="/roadmap" variant="secondary">View roadmap</ButtonLink>

@@ -176,7 +176,7 @@ export default function Recommendations() {
 
   return (
     <Page>
-      <PageHeader title="Find your learning path"
+      <PageHeader eyebrow="Learning path" title="Find your learning path"
         lede="Choose the role you want next. We compare it with your skills and rank the courses that close the gap. The ranked courses become your roadmap." />
 
       <Card>
