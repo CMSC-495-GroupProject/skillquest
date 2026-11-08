@@ -1,12 +1,10 @@
-/** The SkillQuest mark: an S inside a Q on a rounded tile, in the theme's ink (black on white, white on black). */
-const GLYPH = "M16.3 21.1 L14.3 23.6 L13.0 25.8 L11.6 28.8 L10.4 32.6 L10.0 35.4 L10.0 39.6 L10.8 44.3 L11.8 47.1 L13.5 50.6 L16.0 54.2 L18.3 56.5 L20.1 58.0 L22.6 59.7 L25.4 61.1 L28.9 62.2 L33.0 62.9 L54.6 62.8 L56.4 62.0 L57.8 60.6 L58.6 58.6 L58.6 56.9 L58.3 55.8 L57.6 54.5 L56.4 53.4 L54.9 52.8 L34.5 52.8 L32.6 52.6 L30.2 52.0 L28.3 51.1 L26.3 49.8 L24.0 47.7 L22.0 45.0 L20.5 41.6 L20.0 38.9 L20.1 35.3 L20.8 32.5 L22.6 29.0 L25.3 26.1 L27.6 24.5 L30.7 23.2 L33.3 22.7 L61.4 22.7 L63.2 23.0 L65.3 23.8 L67.3 24.8 L69.0 26.1 L70.6 27.7 L71.9 29.4 L72.9 31.4 L73.7 33.4 L74.1 35.6 L74.0 44.1 L71.8 41.2 L69.9 39.2 L67.4 37.3 L63.6 35.2 L59.0 33.7 L56.1 33.3 L33.6 33.3 L32.3 33.7 L31.4 34.3 L30.6 35.1 L29.8 36.4 L29.5 37.5 L29.5 39.0 L29.9 40.4 L30.7 41.6 L31.7 42.5 L32.6 43.0 L33.7 43.3 L54.5 43.3 L58.3 44.1 L60.5 45.2 L62.1 46.2 L64.6 48.6 L65.7 50.2 L67.3 53.7 L67.9 56.2 L67.9 59.7 L67.3 62.3 L66.6 64.5 L65.6 66.4 L63.8 68.9 L61.2 71.4 L59.3 72.5 L57.6 73.3 L54.3 74.0 L38.0 74.2 L32.3 74.1 L28.9 73.2 L26.5 71.9 L24.9 70.6 L22.8 68.2 L21.2 65.1 L17.4 62.8 L15.4 61.2 L12.4 58.2 L10.0 54.9 L10.1 63.1 L10.5 65.6 L11.5 68.8 L13.1 72.2 L14.7 74.7 L16.0 76.5 L18.4 78.9 L21.5 81.2 L24.4 82.7 L27.1 83.6 L30.0 84.3 L56.1 84.4 L59.3 83.9 L61.7 83.1 L65.0 81.6 L66.8 80.5 L73.3 87.0 L90.0 87.0 L76.4 73.4 L79.2 70.5 L81.6 67.0 L83.0 64.1 L84.2 60.2 L84.5 57.9 L84.5 35.2 L83.6 30.9 L82.6 27.9 L81.5 25.7 L79.3 22.2 L76.1 18.8 L73.6 16.9 L69.9 14.9 L66.6 13.7 L63.5 13.1 L34.1 13.0 L31.3 13.2 L29.0 13.6 L24.3 15.2 L20.3 17.5 L18.1 19.3Z";
-
+/** The SkillQuest mark: two chevrons climbing (the next level up), drawn in the theme's ink, beside a heavy wordmark. */
 export function Logo({ size = 28, name = true }: { size?: number; name?: boolean }) {
   return (
     <span className="ui-logo">
-      <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-        <rect width="100" height="100" rx="24" className="ui-logo__tile" />
-        <path d={GLYPH} className="ui-logo__glyph" transform="translate(50 50) scale(0.72) translate(-50 -50)" />
+      <svg className="ui-logo__mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+        <path d="M13 36 L32 17 L51 36" />
+        <path d="M13 52 L32 33 L51 52" className="ui-logo__lower" />
       </svg>
       {name ? <span className="ui-logo__name">SkillQuest</span> : null}
     </span>

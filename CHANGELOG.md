@@ -10,7 +10,9 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 - The self-assessment is step by step, one skill area at a time, with a review step.
 - Reviewers search, add and reorder replacement courses and confirm before resolving.
 - Admins can drag and drop CSV files; the audit summary is a chart with a table view.
-- Compact login card. Navigation is now Home, Roadmap, Catalog and Profile; Skills and Achievements are one Profile page with progress toward locked badges.
+- The login page shows the product: the form on the left, a still of the Home page on a grey stage beside it (form only on narrow screens).
+- New logo: two climbing chevrons with a heavier SkillQuest wordmark, also used for the favicon.
+- Navigation is now Home, Roadmap, Catalog and Profile; Skills and Achievements are one Profile page with progress toward locked badges.
 - Asking for recommendations for a different role confirms before replacing the roadmap. Home skill gaps update as soon as a course raises a skill.
 - The reviewer's course picker lists courses that teach the employee's gaps first.
 

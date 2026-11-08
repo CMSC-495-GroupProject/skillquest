@@ -134,7 +134,7 @@ describe("accessibility", () => {
   it("login page has no axe violations", async () => {
     serve({ "/me": { status: 401, body: {} } });
     const { container } = renderAt("/login");
-    await screen.findByRole("heading", { name: "Log in to SkillQuest" });
+    await screen.findByRole("heading", { name: "Welcome back" });
     await noViolations(container);
   });
 });

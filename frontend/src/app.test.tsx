@@ -90,11 +90,11 @@ describe("login", () => {
       body: { error: { code: "VALIDATION_ERROR", message: "Enter a valid email address.", field: "email" } },
     }));
     renderApp("/login");
-    await userEvent.type(screen.getByLabelText("Email"), "nope");
+    await userEvent.type(screen.getByLabelText("Work email"), "nope");
     await userEvent.type(screen.getByLabelText("Password"), "longenough");
     await userEvent.click(screen.getByRole("button", { name: "Log in" }));
     expect(await screen.findByText("Enter a valid email address.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Work email")).toHaveAttribute("aria-invalid", "true");
   });
 });
 
@@ -128,7 +128,7 @@ describe("routing", () => {
   it("sends a logged-out user to login", async () => {
     mockFetch(() => ({ status: 401, body: {} }));
     renderApp("/roadmap");
-    expect(await screen.findByRole("heading", { name: "Log in to SkillQuest" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
   });
 
   it("keeps employees out of the review queue", async () => {
