@@ -3,6 +3,9 @@ import click
 from flask import Flask, current_app
 
 from skillquest import db, seed
+from skillquest.ai import fairness
+from skillquest.ai.llm import build_ranker
+from skillquest.repositories.recommendations import AuditLog
 
 
 def register(app: Flask) -> None:
@@ -23,3 +26,17 @@ def register(app: Flask) -> None:
         click.echo(", ".join(f"{v} {k}" for k, v in counts.items()))
         click.echo(f"Demo logins (local only): ana@skillquest.test, manager@skillquest.test, admin@skillquest.test "
                    f"/ {seed.DEMO_PASSWORD}")
+
+    @app.cli.command("fairness-check")
+    def fairness_check():
+        """Identical skill profiles must get identical results, and prompts must hold no personal data."""
+        settings = current_app.config["SETTINGS"]
+        conn = db.connect(settings.database)
+        with current_app.test_request_context():
+            report = fairness.run(conn, build_ranker(settings))
+        for name, ok, detail in report.checks:
+            click.echo(f"{'PASS' if ok else 'FAIL'}  {name}  {detail if not ok else ''}")
+        click.echo("Audit log by role and source:")
+        for row in AuditLog(conn).summary():
+            click.echo(f"  {row}")
+        raise SystemExit(0 if report.passed else 1)
