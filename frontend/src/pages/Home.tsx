@@ -1,29 +1,32 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
-import type { Badge, BadgeInfo, Profile, Roadmap, RoleRequirements, RoleSummary } from "../api/types";
+import type { Badge, BadgeInfo, Profile, Roadmap, RoleRequirements, RoleSummary, Skill, TrainingSummary } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useLoad } from "../hooks";
 import {
-  BadgeEmblem, Button, ButtonLink, Card, CardHeader, Chip, EmptyState, ErrorNotice, ErrorState, LevelMeter, MeterLegend,
-  Page, PageHeader, PageSkeleton, ProgressRing, StatusDot,
+  BadgeEmblem, Button, ButtonLink, Card, CardHeader, EmptyState, ErrorNotice, ErrorState, LevelMeter, Page, PageHeader,
+  PageSkeleton, ProgressBar, ProgressRing, StatusDot, Tabs,
 } from "../ui/components";
-import { IconArrowRight, IconCompass } from "../ui/icons";
-import { firstName, greeting, MILESTONES, shortDate, STATUS_TEXT, useProgress } from "./shared";
+import { IconAward, IconChevronRight, IconClock, IconCompass, IconFlag } from "../ui/icons";
+import { areaIcon, areaOf, badgeProgress, firstName, greeting, MILESTONES, shortDate, STATUS_TEXT, useProgress } from "./shared";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
   "November", "December"];
 
-/** Employee home: progress toward the target role, the next course, gaps, recent activity and badges. */
+/** Employee home: the next course and progress toward the target role, the courses, gaps and the next badge. */
 export default function Home() {
   const { me } = useAuth();
   const id = me!.employee_id;
   const data = useLoad(async () => {
-    const [roadmap, roles, badges, catalog] = await Promise.all([
+    const [roadmap, roles, badges, catalog, training, skills] = await Promise.all([
       api.get<Roadmap>(`/employees/${id}/roadmap`),
       api.get<{ roles: RoleSummary[] }>("/roles"),
       api.get<{ badges: Badge[] }>(`/employees/${id}/badges`),
       api.get<{ badges: BadgeInfo[] }>("/badges"),
+      api.get<{ training: TrainingSummary[] }>("/training").catch(() => ({ training: [] as TrainingSummary[] })),
+      api.get<{ skills: Skill[] }>("/skills").catch(() => ({ skills: [] as Skill[] })),
     ]);
     // Gaps come from the current profile, so they shrink as soon as a course raises a skill.
     const target = roadmap.target_role_id ?? me!.career_goal_role_id;
@@ -33,9 +36,11 @@ export default function Home() {
         api.get<RoleRequirements>(`/roles/${target}/requirements`).catch(() => null),
       ])
       : [null, null];
-    return { roadmap, roles: roles.roles, badges: badges.badges, catalog: catalog.badges, profile, reqs };
+    return { roadmap, roles: roles.roles, badges: badges.badges, catalog: catalog.badges, training: training.training,
+      skills: skills.skills, profile, reqs };
   }, [id]);
   const progress = useProgress(id, data.reload);
+  const [tab, setTab] = useState<"todo" | "done">("todo");
 
   const now = new Date();
   const eyebrow = `${DAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}`;
@@ -44,7 +49,7 @@ export default function Home() {
   if (data.loading && !data.data) return <PageSkeleton />;
   if (!data.data) return <Page><PageHeader eyebrow={eyebrow} title={hello} /><ErrorState error={data.error} onRetry={data.reload} /></Page>;
 
-  const { roadmap, roles, badges, catalog, profile, reqs } = data.data;
+  const { roadmap, roles, badges, catalog, training, skills, profile, reqs } = data.data;
   const role = roles.find((r) => r.id === roadmap.target_role_id);
   const items = roadmap.items;
 
@@ -62,27 +67,51 @@ export default function Home() {
     );
   }
 
+  const byId = new Map(training.map((t) => [t.training_id, t]));
+  const categories = new Map(skills.map((s) => [s.id, s.category]));
+  const levels = new Map((profile?.skills ?? []).map((s) => [s.skill_id, s.proficiency]));
   const done = items.filter((i) => i.status === "completed").length;
+  const hoursLeft = items.filter((i) => i.status !== "completed").reduce((t, i) => t + (byId.get(i.training_id)?.hours ?? 0), 0);
   const next = items.find((i) => i.status === "in_progress") ?? items.find((i) => i.status === "not_started");
+  const nextCourse = next ? byId.get(next.training_id) : undefined;
+  const NextIcon = areaIcon(nextCourse ? areaOf(nextCourse, categories) : "");
+  const gains = (nextCourse?.skills ?? []).filter((s) => (levels.get(s.skill_id) ?? 0) < s.raises_to);
   const milestones = MILESTONES.map((m) => {
     const list = items.filter((i) => i.milestone === m);
     return { name: m, list, done: list.filter((i) => i.status === "completed").length };
   }).filter((m) => m.list.length);
   const current = milestones.find((m) => m.done < m.list.length) ?? milestones[milestones.length - 1]!;
-  const levels = new Map((profile?.skills ?? []).map((s) => [s.skill_id, s.proficiency]));
   const allGaps = (reqs?.required_skills ?? [])
     .map((r) => ({ skill_id: r.skill_id, name: r.name, current: levels.get(r.skill_id) ?? 0, required: r.min_proficiency,
       importance: r.importance }))
     .filter((g) => g.current < g.required)
     .sort((a, b) => b.importance - a.importance || (b.required - b.current) - (a.required - a.current));
-  const gaps = allGaps.slice(0, 4);
-  const recent = items.filter((i) => i.updated_at && i.status !== "not_started").sort((a, b) => (b.updated_at! > a.updated_at! ? 1 : -1)).slice(0, 3);
+  const gaps = allGaps.slice(0, 3);
+  // the course that closes a gap: the first unfinished roadmap course that teaches it, else any course that does
+  const closer = (skillId: number, required: number) => {
+    const onRoad = items.find((i) => i.status !== "completed" && byId.get(i.training_id)?.skills.some((s) => s.skill_id === skillId));
+    if (onRoad) return { id: onRoad.training_id, title: onRoad.title };
+    const any = training.find((t) => t.skills.some((s) => s.skill_id === skillId && s.raises_to >= required));
+    return any ? { id: any.training_id, title: any.title } : null;
+  };
   const earnedIds = new Set(badges.map((b) => b.badge_id));
+  const nextBadge = catalog.filter((b) => !earnedIds.has(b.badge_id))
+    .map((b) => ({ badge: b, prog: badgeProgress(b.code, roadmap) }))
+    .filter((x) => x.prog)
+    .sort((a, b) => b.prog!.value / b.prog!.max - a.prog!.value / a.prog!.max)[0];
+  const todo = items.filter((i) => i.status !== "completed");
+  const finished = items.filter((i) => i.status === "completed");
+  const shown = (tab === "todo" ? todo : finished).slice(0, 6);
 
   return (
     <Page>
       <PageHeader eyebrow={eyebrow} title={hello} lede={
         <>{done} of {items.length} courses done on your way to <strong>{role?.title ?? "your target role"}</strong>.</>
+      } actions={
+        <div className="ui-row dash-chips">
+          {hoursLeft ? <span className="dash-chip"><IconClock size={14} />{hoursLeft} h to go</span> : null}
+          <span className="dash-chip"><IconAward size={14} />{badges.length} of {catalog.length} badges</span>
+        </div>
       } />
 
       <ErrorNotice error={progress.error} />
@@ -92,13 +121,29 @@ export default function Home() {
         <div className="dash-hero__next">
           {next ? (
             <>
-              <div className="ui-row">
-                <span className="ui-eyebrow" style={{ margin: 0 }}>Up next</span>
-                <Chip>{next.milestone}</Chip>
-                {next.status === "in_progress" ? <Chip tone="strong">{STATUS_TEXT.in_progress}</Chip> : null}
+              <div className="dash-hero__kicker">
+                <span className="dash-hero__icon" aria-hidden="true"><NextIcon size={18} /></span>
+                <span className="dash-hero__kicker-text">
+                  <span className="ui-eyebrow" style={{ margin: 0 }}>Up next · course {items.indexOf(next) + 1} of {items.length}</span>
+                  <span className="ui-card__meta">{next.milestone}{next.status === "in_progress" ? ` · ${STATUS_TEXT.in_progress}` : ""}</span>
+                </span>
               </div>
               <h2 className="dash-next__title">{next.title}</h2>
-              <p className="ui-muted">{next.reason}</p>
+              <p className="ui-muted">{nextCourse?.description || next.reason}</p>
+              {gains.length ? (
+                <div className="ui-row" style={{ gap: 8 }}>
+                  {gains.map((s) => (
+                    <span key={s.skill_id} className="dash-gain">
+                      <strong>{s.name}</strong>
+                      <LevelMeter have={levels.get(s.skill_id) ?? 0} need={s.raises_to} label={`${s.name} after this course`} />
+                      <span className="ui-card__meta">{levels.get(s.skill_id) ?? 0} → {s.raises_to}</span>
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              {nextCourse ? (
+                <p className="dash-hero__meta"><span>{nextCourse.hours} hours</span><span>{nextCourse.provider}</span><span>Level {nextCourse.level}</span></p>
+              ) : null}
               <div className="ui-row dash-hero__actions">
                 {next.status === "not_started" ? (
                   <Button shine busy={progress.pending === next.training_id}
@@ -118,10 +163,10 @@ export default function Home() {
         </div>
         <div className="dash-hero__progress">
           <div className="dash-hero__ring">
-            <ProgressRing value={roadmap.progress_pct} size={84} label="Roadmap progress" />
+            <ProgressRing value={roadmap.progress_pct} size={92} label="Roadmap progress" />
             <div>
               <p className="dash-hero__label">Roadmap progress</p>
-              <p className="ui-card__meta">{allGaps.length} skill {allGaps.length === 1 ? "gap" : "gaps"} left · {badges.length} of {catalog.length} badges</p>
+              <p className="ui-card__meta">{done} of {items.length} courses</p>
             </div>
           </div>
           <ol className="dash-steps" aria-label="Milestones">
@@ -131,60 +176,72 @@ export default function Home() {
                 <li key={m.name} className={`dash-step ${state}`}>
                   <span className="dash-step__dot" aria-hidden="true" />
                   <span className="dash-step__name">{m.name}</span>
-                  <span className="ui-card__meta ui-num">{m.done}/{m.list.length}</span>
-                  <div className="ui-progress dash-step__bar"><span style={{ width: `${(m.done / m.list.length) * 100}%` }} /></div>
+                  <span className="ui-card__meta ui-num">{m.done} / {m.list.length}</span>
+                  {m === current && m.done < m.list.length ? (
+                    <div className="ui-progress dash-step__bar"><span style={{ width: `${(m.done / m.list.length) * 100}%` }} /></div>
+                  ) : null}
                 </li>
               );
             })}
+            <li className="dash-step dash-step--goal">
+              <IconFlag size={15} />
+              <span className="dash-step__name">{role?.title ?? "Target role"}</span>
+              <span className="ui-card__meta">the goal</span>
+            </li>
           </ol>
         </div>
       </Card>
 
       <div className="ui-grid" style={{ alignItems: "start" }}>
         <Card className="ui-span-8" flush>
-          <div className="dash-list-head">
-            <CardHeader title="Your courses" meta={`${done} of ${items.length} complete`} />
+          <div className="dash-list-head ui-spread">
+            <CardHeader title="Your courses" />
+            <Tabs label="Course filter" value={tab} onChange={setTab}
+              items={[{ value: "todo", label: "To do", count: todo.length }, { value: "done", label: "Done", count: finished.length }]} />
           </div>
-          <ul className="ui-list">
-            {items.slice(0, 6).map((i) => (
-              <li key={i.training_id} className="dash-course">
-                <StatusDot status={i.status} />
-                <span className={i.status === "completed" ? "dash-course__title is-done" : "dash-course__title"}>{i.title}</span>
-                <span className="ui-chip dash-course__ms">{i.milestone}</span>
-                <span className="ui-card__meta">{i.status === "completed" ? `Done ${shortDate(i.completed_at)}` : STATUS_TEXT[i.status]}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="dash-list-foot"><Link to="/roadmap">Full roadmap <IconArrowRight size={13} /></Link></div>
+          {shown.length ? (
+            <ul className="ui-list">
+              {shown.map((i) => {
+                const c = byId.get(i.training_id);
+                const isNext = i === next;
+                return (
+                  <li key={i.training_id}>
+                    <Link to={`/catalog?course=${i.training_id}`} className={isNext ? "dash-course is-next" : "dash-course"}>
+                      <StatusDot status={i.status} />
+                      <span className="dash-course__body">
+                        <span className={i.status === "completed" ? "dash-course__title is-done" : "dash-course__title"}>{i.title}</span>
+                        <span className="dash-course__meta">
+                          {i.status === "completed" ? `Done ${shortDate(i.completed_at)}` : `${c ? `${c.hours} h · ` : ""}${i.milestone}`}
+                        </span>
+                      </span>
+                      {isNext ? <span className="dash-course__next">Next</span> : null}
+                      <span className="dash-course__go" aria-hidden="true"><IconChevronRight size={15} /></span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="ui-muted dash-list-empty">{tab === "done" ? "Finished courses show up here." : "Nothing left to do. Nice work."}</p>}
+          <div className="dash-list-foot"><Link to="/roadmap">Full roadmap →</Link></div>
         </Card>
 
         <div className="ui-span-4 ui-stack">
           <Card>
-            <CardHeader title="Skill gaps" meta={allGaps.length > gaps.length ? `${allGaps.length - gaps.length} more` : role ? `for ${role.title}` : undefined} />
+            <CardHeader title="Skill gaps" meta={allGaps.length ? `${allGaps.length} left` : undefined} />
             {gaps.length ? (
               <ul className="ui-list dash-gaps">
-                {gaps.map((g) => (
-                  <li key={g.skill_id}>
-                    <div className="ui-spread"><span>{g.name}</span><span className="ui-card__meta ui-num">{g.current} of {g.required}</span></div>
-                    <LevelMeter have={g.current} need={g.required} label={g.name} />
-                  </li>
-                ))}
+                {gaps.map((g) => {
+                  const fix = closer(g.skill_id, g.required);
+                  return (
+                    <li key={g.skill_id}>
+                      <div className="ui-spread"><span>{g.name}</span><span className="ui-card__meta ui-num">{g.current} of {g.required}</span></div>
+                      <LevelMeter have={g.current} need={g.required} label={g.name} />
+                      {fix ? <Link to={`/catalog?course=${fix.id}`} className="dash-gap__fix">Closes with <strong>{fix.title}</strong> →</Link> : null}
+                    </li>
+                  );
+                })}
               </ul>
             ) : <p className="ui-muted">No gaps left for this role.</p>}
-            <div className="ui-card__foot"><MeterLegend /></div>
-          </Card>
-          <Card>
-            <CardHeader title="Recent" />
-            {recent.length ? (
-              <ul className="ui-list dash-recent">
-                {recent.map((i) => (
-                  <li key={i.training_id}>
-                    <span>{i.status === "completed" ? "Completed" : "Started"} <strong>{i.title}</strong></span>
-                    <span className="ui-card__meta">{shortDate(i.updated_at)}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="ui-muted">Start a course and it shows up here.</p>}
           </Card>
           <Card>
             <CardHeader title="Achievements" meta={`${badges.length} of ${catalog.length}`} />
@@ -196,6 +253,12 @@ export default function Home() {
                 </span>
               ))}
             </div>
+            {nextBadge ? (
+              <div className="dash-nextbadge">
+                <div className="ui-spread"><span>Next: <strong>{nextBadge.badge.name}</strong></span><span className="ui-card__meta">{nextBadge.prog!.value} of {nextBadge.prog!.max}</span></div>
+                <ProgressBar value={(nextBadge.prog!.value / nextBadge.prog!.max) * 100} label={`${nextBadge.badge.name} progress`} />
+              </div>
+            ) : null}
             <Link to="/profile#achievements" className="ui-card__meta">See all achievements</Link>
           </Card>
         </div>

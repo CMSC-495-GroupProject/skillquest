@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { api, ApiError } from "../api/client";
-import type { ProgressResult, Status } from "../api/types";
+import type { BadgeInfo, ProgressResult, Roadmap, Status, TrainingSummary } from "../api/types";
 import { toApiError } from "../hooks";
+import {
+  IconBriefcase, IconChart, IconChat, IconCode, IconCompass, IconLayers, IconServer, IconUsers,
+} from "../ui/icons";
 import { useToast } from "../ui/toast";
 
 export const MILESTONES = ["Foundations", "Intermediate", "Advanced"] as const;
@@ -54,4 +57,37 @@ export function greeting(now = new Date()): string {
 
 export function firstName(name: string): string {
   return name.split(/\s+/)[0] ?? name;
+}
+
+export type BadgeProgress = { value: number; max: number; text: string };
+
+/** How close a locked badge is, from the current roadmap. */
+export function badgeProgress(code: BadgeInfo["code"], roadmap: Roadmap | null): BadgeProgress | null {
+  const items = roadmap?.items ?? [];
+  if (!items.length) return null;
+  const done = items.filter((i) => i.status === "completed").length;
+  if (code === "first_course") return { value: Math.min(done, 1), max: 1, text: "Complete any course" };
+  if (code === "five_courses") return { value: Math.min(done, 5), max: 5, text: `${Math.min(done, 5)} of 5 courses` };
+  if (code === "roadmap_complete") return { value: done, max: items.length, text: `${done} of ${items.length} roadmap courses` };
+  const best = MILESTONES.map((m) => {
+    const list = items.filter((i) => i.milestone === m);
+    return { m, total: list.length, done: list.filter((i) => i.status === "completed").length };
+  }).filter((x) => x.total).sort((a, b) => b.done / b.total - a.done / a.total)[0];
+  return best ? { value: best.done, max: best.total, text: `${best.m}: ${best.done} of ${best.total}` } : null;
+}
+
+/** Each subject area's icon (a course's area is the category most of its skills belong to). */
+export const AREA_ICON: Record<string, typeof IconChart> = {
+  Data: IconChart, Programming: IconCode, Engineering: IconLayers, Infrastructure: IconServer,
+  Business: IconBriefcase, Communication: IconChat, Leadership: IconUsers,
+};
+export const areaIcon = (area: string) => AREA_ICON[area] ?? IconCompass;
+
+export function areaOf(course: TrainingSummary, categories: Map<number, string>): string {
+  const counts = new Map<string, number>();
+  for (const s of course.skills) {
+    const cat = categories.get(s.skill_id);
+    if (cat) counts.set(cat, (counts.get(cat) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "General";
 }

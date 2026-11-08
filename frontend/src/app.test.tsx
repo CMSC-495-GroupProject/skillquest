@@ -210,6 +210,26 @@ describe("employee screens", () => {
     expect(screen.getByText("First Course Complete: earned")).toBeInTheDocument();
   });
 
+  it("dashboard names the course that closes a gap, the next badge, and filters done courses", async () => {
+    tokenStore.set("tok");
+    mockFetch(employeeApi({ "/training": { training: [
+      { training_id: 2, title: "Data Visualization Basics", level: 1, hours: 6, provider: "DataPath", description: "Charts that answer a question.",
+        skills: [{ skill_id: 8, name: "Data Visualization", raises_to: 2 }] },
+      { training_id: 3, title: "Statistics for Analysts", level: 2, hours: 10, provider: "DataPath", description: "Builds statistics.",
+        skills: [{ skill_id: 7, name: "Statistics", raises_to: 3 }] },
+    ] } }));
+    renderApp("/home");
+    expect(await screen.findByText("Charts that answer a question.")).toBeInTheDocument();
+    expect(screen.getByText("16 h to go", { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Closes with Statistics for Analysts/ })).toHaveAttribute("href", "/catalog?course=3");
+    expect(screen.getByText("Milestone Reached", { selector: "strong" })).toBeInTheDocument();
+    const courses = screen.getByRole("link", { name: /Statistics for Analysts\s*10 h/ });
+    expect(courses).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^SQL Fundamentals/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: /Done/ }));
+    expect(screen.getByRole("link", { name: /^SQL Fundamentals/ })).toBeInTheDocument();
+  });
+
   it("roadmap marks a course complete and celebrates the badge", async () => {
     tokenStore.set("tok");
     const fetchMock = mockFetch(employeeApi());

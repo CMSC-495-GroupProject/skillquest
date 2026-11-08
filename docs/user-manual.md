@@ -25,7 +25,7 @@ The bar at the top holds the main sections: **Home**, **Roadmap**, **Catalog** a
 
 ### Home
 
-After you log in, **Home** opens with one card: the course to take next (with **Start course** or **Mark complete**) beside your roadmap progress and milestones. Below it are your largest skill gaps (updated as soon as a course raises a skill), every course on your roadmap, your recent activity and your badges.
+After you log in, **Home** shows the hours left and your badge count beside the greeting, then one card: the course to take next, what it teaches and the skill level it takes you to (with **Start course** or **Mark complete**), beside your roadmap progress and the milestones up to your target role. Below it are your courses (switch between **To do** and **Done**; select one to preview it), your largest skill gaps with the course that closes each one, and your badges with progress toward the next.
 
 ![Home](images/09-home.jpg)
 
@@ -55,7 +55,7 @@ If the suggestions do not fit, or SkillQuest finds a gap no course covers, selec
 
 ### 4. Follow your roadmap
 
-**Roadmap** shows your recommended courses grouped into Foundations, Intermediate and Advanced milestones, each with its own progress bar, and your overall progress in the ring at the top. Each course shows its length and provider and a one-line reason (select **More** for the rest). Select **Start** when you begin a course and **Mark complete** when you finish. Finished milestones fold away; use the arrow to open them again. Completing a course raises the matching skills in your profile, so your next recommendations take your progress into account. A completed course cannot be set back to in progress. A short confirmation appears in the corner after each change, and earning a badge shows a celebration card.
+**Roadmap** starts with one bar showing how far you are through the Foundations, Intermediate and Advanced milestones, with your overall progress in the ring at the top. Below it, each milestone lists its courses along a line: finished ones are checked, the course to take next is raised as a card, and later milestones are dashed. Each course shows its length, provider and the skills it raises (select **Why this course** for the reason). Select **Start** when you begin a course and **Mark complete** when you finish. Finished milestones fold away; use the arrow to open them again. Completing a course raises the matching skills in your profile, so your next recommendations take your progress into account. A completed course cannot be set back to in progress. A short confirmation appears in the corner after each change, and earning a badge shows a celebration card.
 
 ![Roadmap](images/04-roadmap.jpg)
 

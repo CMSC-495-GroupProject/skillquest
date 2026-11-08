@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { Profile, Roadmap, RoleRequirements, Skill, Status, TrainingSummary } from "../api/types";
@@ -8,17 +8,11 @@ import {
   Button, ButtonLink, Card, Chip, EmptyState, ErrorState, LevelMeter, Page, PageHeader, PageSkeleton, SectionHead, SelectField,
   Sheet, Stats, TextField,
 } from "../ui/components";
-import {
-  IconArrowRight, IconAward, IconBriefcase, IconChart, IconChat, IconCode, IconCompass, IconLayers, IconSearch,
-  IconServer, IconUsers,
-} from "../ui/icons";
+import { IconArrowRight, IconAward, IconCompass, IconSearch } from "../ui/icons";
+import { areaIcon, areaOf } from "./shared";
 
 const LEVELS = ["Any level", "Level 1", "Level 2", "Level 3", "Level 4", "Level 5"];
 const ROW = 4;
-const AREA_ICON: Record<string, (p: { size?: number }) => ReactNode> = {
-  Data: IconChart, Programming: IconCode, Engineering: IconLayers, Infrastructure: IconServer,
-  Business: IconBriefcase, Communication: IconChat, Leadership: IconUsers,
-};
 const areaClass = (area: string) => `area-${area.toLowerCase().replace(/[^a-z]+/g, "-")}`;
 
 interface Pick { course: TrainingSummary; reason: string }
@@ -56,16 +50,6 @@ export function featured(courses: TrainingSummary[], onRoadmap: Map<number, Stat
   return (popular.length ? popular : fresh.filter((c) => c.level === 1)).slice(0, ROW);
 }
 
-/** A course's subject area: the category most of its skills belong to. */
-function areaOf(course: TrainingSummary, categories: Map<number, string>): string {
-  const counts = new Map<string, number>();
-  for (const s of course.skills) {
-    const cat = categories.get(s.skill_id);
-    if (cat) counts.set(cat, (counts.get(cat) ?? 0) + 1);
-  }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "General";
-}
-
 function StatusChip({ status }: { status?: Status }) {
   if (!status) return null;
   return <Chip tone={status === "completed" ? "success" : "strong"}>{status === "completed" ? "Completed" : "On roadmap"}</Chip>;
@@ -73,14 +57,17 @@ function StatusChip({ status }: { status?: Status }) {
 
 /** The course's subject area, level and roadmap status in one quiet row (cards, the spotlight and the preview). */
 function AreaRow({ area, level, status }: { area: string; level: number; status?: Status }) {
-  const Icon = AREA_ICON[area] ?? IconCompass;
+  const Icon = areaIcon(area);
   return (
     <div className={`cat-meta ${areaClass(area)}`}>
       <span className="cat-meta__icon" aria-hidden="true"><Icon size={14} /></span>
       <span className="cat-meta__area">{area}</span>
       <span className="cat-meta__end">
         <StatusChip status={status} />
-        <span className="cat-meta__level" title={`Level ${level}`}>L{level}</span>
+        <span className="cat-dots" title={`Level ${level} of 5`}>
+          {[1, 2, 3, 4, 5].map((n) => <span key={n} className={n <= level ? "is-on" : undefined} />)}
+          <span className="sr-only">Level {level} of 5</span>
+        </span>
       </span>
     </div>
   );
@@ -98,8 +85,10 @@ function CourseCard({ course, area, status, note, onOpen }: {
         </button>
       </h3>
       {note ? <p className="cat-card__note">{note}</p>
-        : course.description ? <p className="cat-card__desc">{course.description}</p> : null}
-      <p className="cat-card__foot">{course.hours} h · {course.provider}</p>
+        : course.skills.length ? (
+          <span className="cat-card__raises">{course.skills.map((sk) => `${sk.name} → ${sk.raises_to}`).join(", ")}</span>
+        ) : course.description ? <p className="cat-card__desc">{course.description}</p> : null}
+      <p className="cat-card__foot"><span>{course.hours} h · {course.provider}</span><span className="cat-card__cue" aria-hidden="true">Preview →</span></p>
     </Card>
   );
 }
@@ -185,6 +174,19 @@ export default function Catalog() {
   const employee = me?.role === "employee";
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(params.get("q") ?? "");
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const t = e.target as HTMLElement | null;
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || t?.closest("input, textarea, select, [contenteditable]")) return;
+      const box = document.querySelector<HTMLInputElement>('input[name="catalog-search"]');
+      if (box) {
+        e.preventDefault();
+        box.focus();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const [area, setArea] = useState("");
   const [level, setLevel] = useState(0);
   const data = useLoad(async () => {
@@ -256,18 +258,22 @@ export default function Catalog() {
 
       <Card className="cat-tools">
         <div className="cat-tools__row">
-          <TextField label="Search courses" hideLabel type="search" placeholder="Search by course, skill or provider"
+          <TextField label="Search courses" hideLabel type="search" name="catalog-search" placeholder="Search by course, skill or provider"
             value={query} onChange={(e) => search(e.target.value)}
-            trailing={<span className="field-icon"><IconSearch size={15} /></span>} />
+            trailing={<span className="field-icon cat-search__hint"><IconSearch size={15} /><kbd title="Press / to search">/</kbd></span>} />
           <SelectField label="Level" hideLabel value={level} onChange={(e) => setLevel(Number(e.target.value))}>
             {LEVELS.map((l, i) => <option key={l} value={i}>{l}</option>)}
           </SelectField>
         </div>
         <div className="cat-pills" role="group" aria-label="Subject area">
-          <button type="button" className="cat-pill" aria-pressed={!area} onClick={() => setArea("")}>All</button>
+          <button type="button" className="cat-pill" aria-pressed={!area} onClick={() => setArea("")}>
+            All<span className="cat-pill__count" aria-hidden="true">{courses.length}</span>
+          </button>
           {areas.map((a) => (
             <button key={a} type="button" className={`cat-pill ${areaClass(a)}`} aria-pressed={area === a}
-              onClick={() => setArea(area === a ? "" : a)}>{a}</button>
+              onClick={() => setArea(area === a ? "" : a)}>
+              {a}<span className="cat-pill__count" aria-hidden="true">{courses.filter((c) => areaFor(c) === a).length}</span>
+            </button>
           ))}
         </div>
       </Card>
@@ -340,7 +346,7 @@ export default function Catalog() {
           <div className="cat-areas">
             {areas.map((a) => {
               const list = shown.filter((c) => areaFor(c) === a);
-              const Icon = AREA_ICON[a] ?? IconCompass;
+              const Icon = areaIcon(a);
               return (
                 <section key={a} className={`cat-area ${areaClass(a)}`} aria-label={a}>
                   <h3 className="cat-area__title"><span className="cat-area__icon" aria-hidden="true"><Icon size={14} /></span>{a}
