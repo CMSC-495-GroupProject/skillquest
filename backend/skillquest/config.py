@@ -23,7 +23,6 @@ class Settings:
     anthropic_api_key: str = field(default_factory=lambda: _env("ANTHROPIC_API_KEY"), repr=False)
     frontend_dist: str = field(default_factory=lambda: _env("SKILLQUEST_FRONTEND_DIST",
                                                             str(BACKEND_DIR.parent / "frontend" / "dist")))
-    cors_origin: str = field(default_factory=lambda: _env("SKILLQUEST_CORS_ORIGIN", "http://localhost:5173"))
     rate_limit_per_minute: int = 60
     testing: bool = False
 
