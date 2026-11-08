@@ -1,0 +1,161 @@
+export type Role = "employee" | "manager" | "admin";
+export type Source = "model" | "rule_based" | "reviewer";
+export type Status = "not_started" | "in_progress" | "completed";
+
+export interface LoginResponse {
+  token: string;
+  expires_in: number;
+  role: Role;
+  employee_id: number;
+}
+
+export interface Me {
+  employee_id: number;
+  name: string;
+  role: Role;
+  career_goal_role_id: number | null;
+  assessed_at: string | null;
+}
+
+export interface Skill {
+  id: number;
+  name: string;
+  category: string;
+}
+
+export interface RoleSummary {
+  id: number;
+  title: string;
+  family: string;
+  level: number;
+}
+
+export interface ProfileSkill {
+  skill_id: number;
+  name: string;
+  proficiency: number;
+}
+
+export interface Profile {
+  id: number;
+  name: string;
+  career_goal_role_id: number | null;
+  assessed_at: string | null;
+  skills: ProfileSkill[];
+}
+
+export interface SkillGap {
+  skill_id: number;
+  name: string;
+  current: number;
+  required: number;
+  gap: number;
+  matched: boolean;
+}
+
+export interface RecommendationItem {
+  training_id: number;
+  title: string;
+  priority: number;
+  reason: string;
+}
+
+export interface RecommendationSet {
+  recommendation_id: string;
+  source: Source;
+  model_version: string | null;
+  confidence: number | null;
+  escalation_suggested: boolean;
+  message: string | null;
+  gaps: SkillGap[];
+  recommendations: RecommendationItem[];
+}
+
+export interface RoadmapItem {
+  training_id: number;
+  title: string;
+  priority: number;
+  status: Status;
+  milestone: string;
+  reason: string;
+}
+
+export interface Roadmap {
+  target_role_id: number | null;
+  progress_pct: number;
+  source: Source | null;
+  recommendation_id: string | null;
+  updated_by_reviewer: boolean;
+  items: RoadmapItem[];
+}
+
+export interface ProgressResult {
+  progress_pct: number;
+  badges_earned: string[];
+}
+
+export interface Badge {
+  badge_id: number;
+  name: string;
+  description: string;
+  earned_on: string;
+}
+
+export type EscalationReason = "low_confidence" | "no_matching_training" | "employee_request";
+
+export interface Escalation {
+  escalation_id: number;
+  recommendation_id: string;
+  employee_id: number;
+  employee_name?: string;
+  reason: EscalationReason;
+  comment: string | null;
+  status: "open" | "resolved";
+  decision: "approve" | "replace" | null;
+  training_ids: number[];
+  note: string | null;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface EscalationDetail extends Escalation {
+  recommendation: RecommendationSet;
+}
+
+export interface EscalationPage {
+  page: number;
+  page_size: number;
+  total: number;
+  items: Escalation[];
+}
+
+export interface TrainingSummary {
+  training_id: number;
+  title: string;
+  level: number;
+  hours: number;
+  provider: string;
+}
+
+export interface ImportResult {
+  rows_imported: number;
+  rows_rejected: number;
+  errors: { row: number; message: string }[];
+}
+
+export interface PromptVersion {
+  version: string;
+  top3_accuracy: number | null;
+  fairness_passed: number | null;
+  approved: number;
+  active: number;
+  created_at: string;
+}
+
+export interface AuditRow {
+  role: string;
+  source: string;
+  requests: number;
+  avg_gaps: number;
+  avg_confidence: number | null;
+}

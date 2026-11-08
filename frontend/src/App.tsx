@@ -1,0 +1,38 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import { homeFor, useAuth } from "./auth/AuthContext";
+import { Layout, Loading, RequireRole } from "./components";
+import Admin from "./pages/Admin";
+import Login from "./pages/Login";
+import Recommendations from "./pages/Recommendations";
+import { ReviewDetail, ReviewQueue } from "./pages/Reviews";
+import Roadmap, { Badges } from "./pages/Roadmap";
+import { Assessment, ProfilePage } from "./pages/Skills";
+
+function Home() {
+  const { me, loading } = useAuth();
+  if (loading) return <Loading />;
+  return <Navigate to={me ? homeFor(me) : "/login"} replace />;
+}
+
+const employee = ["employee"] as const;
+const reviewers = ["manager", "admin"] as const;
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/assessment" element={<RequireRole roles={[...employee]}><Assessment /></RequireRole>} />
+        <Route path="/profile" element={<RequireRole roles={[...employee]}><ProfilePage /></RequireRole>} />
+        <Route path="/recommendations" element={<RequireRole roles={[...employee]}><Recommendations /></RequireRole>} />
+        <Route path="/roadmap" element={<RequireRole roles={[...employee]}><Roadmap /></RequireRole>} />
+        <Route path="/badges" element={<RequireRole roles={[...employee]}><Badges /></RequireRole>} />
+        <Route path="/reviews" element={<RequireRole roles={[...reviewers]}><ReviewQueue /></RequireRole>} />
+        <Route path="/reviews/:id" element={<RequireRole roles={[...reviewers]}><ReviewDetail /></RequireRole>} />
+        <Route path="/admin" element={<RequireRole roles={["admin"]}><Admin /></RequireRole>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}
