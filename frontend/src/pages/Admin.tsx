@@ -15,6 +15,23 @@ const COLUMNS: Record<Kind, string> = {
   skills: "employee_id, skill_id, proficiency",
   requirements: "role_id, skill_id, min_proficiency",
 };
+const TEMPLATES: Record<Kind, string> = {
+  skills: `employee_id,skill_id,proficiency
+1,5,3
+`,
+  requirements: `role_id,skill_id,min_proficiency
+2,5,3
+`,
+};
+
+function downloadTemplate(kind: Kind) {
+  const url = URL.createObjectURL(new Blob([TEMPLATES[kind]], { type: "text/csv" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = kind === "skills" ? "employee-skills-template.csv" : "role-requirements-template.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
 
 function ImportCard() {
   const toast = useToast();
@@ -94,7 +111,10 @@ function ImportCard() {
           )}
         </div>
         {problem ? <p className="ui-error" role="alert">{problem}</p> : null}
-        <div><Button type="submit" busy={busy} disabled={!file}>{busy ? "Importing..." : "Import"}</Button></div>
+        <div className="ui-row">
+          <Button type="submit" busy={busy} disabled={!file}>{busy ? "Importing..." : "Import"}</Button>
+          <Button variant="ghost" onClick={() => downloadTemplate(kind)}>Download {kind === "skills" ? "skills" : "requirements"} template</Button>
+        </div>
         <ErrorNotice error={error} />
         {result ? (
           <>

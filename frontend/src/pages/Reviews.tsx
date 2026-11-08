@@ -35,6 +35,9 @@ export function ReviewQueue() {
     [status, page]);
   const pages = queue.data ? Math.max(1, Math.ceil(queue.data.total / queue.data.page_size)) : 1;
   const items = queue.data?.items ?? [];
+  const oldest = status === "open" && items.length
+    ? Math.max(0, Math.floor((Date.now() - Date.parse(items.reduce((a, b) => (a.created_at < b.created_at ? a : b)).created_at)) / 86400000))
+    : null;
 
   return (
     <Page>
@@ -45,6 +48,11 @@ export function ReviewQueue() {
           { value: "open", label: "Open", count: status === "open" ? queue.data?.total : undefined },
           { value: "resolved", label: "Resolved", count: status === "resolved" ? queue.data?.total : undefined },
         ]} />
+        {oldest !== null ? (
+          <span className="ui-card__meta" role="status">
+            {queue.data?.total} waiting · oldest {oldest === 0 ? "from today" : `${oldest} day${oldest === 1 ? "" : "s"} old`}
+          </span>
+        ) : null}
       </div>
       <ErrorNotice error={queue.error} />
       <Card flush>
@@ -149,9 +157,16 @@ export function ReviewDetail() {
     [next[i], next[i + by]] = [next[i + by]!, next[i]!];
     setChosen(next);
   };
+  // Courses that teach a skill no suggestion covered come first, then courses for any other gap.
+  const uncovered = new Set(rec.gaps.filter((g) => !g.matched).map((g) => g.skill_id));
+  const gapSkills = new Set(rec.gaps.map((g) => g.skill_id));
+  const score = (t: TrainingSummary) => t.skills.some((s) => uncovered.has(s.skill_id)) ? 2
+    : t.skills.some((s) => gapSkills.has(s.skill_id)) ? 1 : 0;
   const q = query.trim().toLowerCase();
   const matches = catalog.filter((t) => !chosen.includes(t.training_id)
-    && (!q || t.title.toLowerCase().includes(q) || t.skills?.some((s) => s.name.toLowerCase().includes(q)))).slice(0, 8);
+    && (!q || t.title.toLowerCase().includes(q) || t.skills.some((s) => s.name.toLowerCase().includes(q))))
+    .sort((a, b) => score(b) - score(a) || a.level - b.level).slice(0, 12);
+  const replaceFirst = detail.reason === "no_matching_training";
 
   return (
     <Page>
@@ -211,21 +226,35 @@ export function ReviewDetail() {
               <CardHeader title="Your decision" />
               <TextArea label="Note to the employee (optional)" hint="Shown on their roadmap as the reason." maxLength={500}
                 value={note} onChange={(e) => setNote(e.target.value)} />
-              <Button block onClick={() => setConfirm("approve")} disabled={!rec.recommendations.length}>Approve suggestions</Button>
+              {replaceFirst ? (
+                <p className="ui-card__meta">No course covered every gap, so replacing the list is likely the better choice. Courses
+                  marked <strong>Uncovered gap</strong> teach a skill the suggestions miss.</p>
+              ) : null}
+              <Button block variant={replaceFirst ? "secondary" : "primary"} onClick={() => setConfirm("approve")}
+                disabled={!rec.recommendations.length}>Approve suggestions</Button>
               <div className="or-rule"><span>or replace them</span></div>
               <TextField label="Find a course" hideLabel placeholder="Search courses or skills" value={query}
                 onChange={(e) => setQuery(e.target.value)} trailing={<span className="field-icon"><IconSearch size={14} /></span>} />
               <ul className="ui-list pick-list" aria-label="Matching courses">
-                {matches.map((t) => (
-                  <li key={t.training_id}>
-                    <button type="button" className="pick-row pick-row--btn" onClick={() => toggle(t.training_id)}
-                      disabled={chosen.length >= 10}>
-                      <span style={{ flex: 1, textAlign: "left" }}>{t.title}</span>
-                      <span className="ui-card__meta">L{t.level} · {t.hours} h</span>
-                      <span className="ui-chip">Add</span>
-                    </button>
-                  </li>
-                ))}
+                {matches.map((t) => {
+                  const covers = t.skills.filter((s) => gapSkills.has(s.skill_id));
+                  return (
+                    <li key={t.training_id}>
+                      <button type="button" className="pick-row pick-row--btn" onClick={() => toggle(t.training_id)}
+                        disabled={chosen.length >= 10}>
+                        <span className="pick-row__main">
+                          <span>{t.title}</span>
+                          <span className="ui-card__meta">
+                            L{t.level} · {t.hours} h · {covers.length ? `covers ${covers.map((s) => s.name).join(", ")}`
+                              : t.skills.map((s) => s.name).join(", ") || "no skills listed"}
+                          </span>
+                        </span>
+                        {score(t) === 2 ? <span className="ui-chip ui-chip--warning">Uncovered gap</span> : null}
+                        <span className="ui-chip">Add</span>
+                      </button>
+                    </li>
+                  );
+                })}
                 {!matches.length ? <li className="ui-card__meta" style={{ padding: "8px 0" }}>No more matching courses.</li> : null}
               </ul>
               {chosen.length ? (
@@ -247,7 +276,7 @@ export function ReviewDetail() {
                   </ol>
                 </>
               ) : null}
-              <Button block variant="secondary" disabled={!chosen.length} onClick={() => setConfirm("replace")}>
+              <Button block variant={replaceFirst ? "primary" : "secondary"} disabled={!chosen.length} onClick={() => setConfirm("replace")}>
                 Replace with {chosen.length} selected
               </Button>
             </Card>
