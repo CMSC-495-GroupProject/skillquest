@@ -86,10 +86,11 @@ class EscalationService:
         original_row = rec_repo.row(escalation["recommendation_id"])
         original = rec_repo.to_domain(original_row)
         courses = TrainingRepository(self.conn).by_ids(training_ids)
-        why = (note or REVIEWER_REASON)[:200]
+        first = (note or REVIEWER_REASON)[:200]
         replacement = RecommendationSet(
             str(uuid.uuid4()), "reviewer", None, None, False, original.gaps,
-            tuple(Recommendation(t, courses[t].title, i, why) for i, t in enumerate(training_ids, start=1)),
+            tuple(Recommendation(t, courses[t].title, i, first if i == 1 else REVIEWER_REASON)
+                  for i, t in enumerate(training_ids, start=1)),
             "Your reviewer updated this roadmap.")
         employee_id = escalation["employee_id"]
         rec_repo.save(employee_id, original_row["role_id"], replacement)
