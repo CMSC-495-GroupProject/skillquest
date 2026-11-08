@@ -3,8 +3,10 @@ fallback, coverage, cache, audit entry and the employee's active roadmap."""
 import hashlib
 import json
 import logging
+import re
 import sqlite3
 import uuid
+from collections.abc import Callable
 
 from flask import current_app, g
 
@@ -27,6 +29,7 @@ from skillquest.repositories.recommendations import AuditLog, PromptRepository, 
 
 log = logging.getLogger("skillquest.ai")
 NO_GAPS = "No skill gaps for this role."
+INTERNAL_ID = re.compile(r"\b(course|training)[ _]?(id)?\s*#?\d+\b", re.IGNORECASE)
 
 
 def ranker_for_app() -> Ranker | None:
@@ -78,7 +81,7 @@ class RecommendationService:
         if self.ranker is not None and pool and prompt is not None:
             try:
                 ranked = self._model_ranking(gaps, pool, names, role_id, role_title, prompt)
-                chosen = self._validated(ranked, by_id)
+                chosen = self._validated(ranked, by_id, lambda c: gap_rules.reason(c, gaps, names, role_title))
             except RecommendationError as exc:
                 log.warning("Model ranking unavailable (%s); using rule-based ranking. request_id=%s",
                             exc, g.get("request_id"))
@@ -110,7 +113,8 @@ class RecommendationService:
         if cached is not None:
             return cached
         ranked = [item.model_dump() for item in self.ranker.rank(request)]
-        self._validated([RankedItem(**r) for r in ranked], {c.id: c for c in pool})  # never cache bad output
+        # Never cache bad output.
+        self._validated([RankedItem(**r) for r in ranked], {c.id: c for c in pool}, lambda c: "")
         with transaction(self.conn):
             cache.put(key, ranked)
         return ranked
@@ -122,8 +126,10 @@ class RecommendationService:
         return hashlib.sha256(material.encode()).hexdigest()
 
     @staticmethod
-    def _validated(ranked, by_id: dict[int, TrainingItem]) -> list[tuple[TrainingItem, str]]:
-        """Only catalog courses from the candidate list, no repeats, enough items. Otherwise fall back."""
+    def _validated(ranked, by_id: dict[int, TrainingItem],
+                   plain_reason: Callable[[TrainingItem], str]) -> list[tuple[TrainingItem, str]]:
+        """Only catalog courses from the candidate list, no repeats, enough items. Otherwise fall back.
+        A reason that leaks an internal course ID is replaced with the rule-based reason."""
         items = [r if isinstance(r, RankedItem) else RankedItem(**r) for r in ranked]
         ids = [r.training_id for r in items]
         if len(ids) != len(set(ids)):
@@ -134,7 +140,9 @@ class RecommendationService:
             raise RecommendationError("model returned too few courses")
         out = []
         for r in items[:gap_rules.MAX_RECOMMENDATIONS]:
-            why = " ".join(r.reason.split()) or "Closes a skill gap for this role."
+            why = " ".join(r.reason.split())
+            if not why or INTERNAL_ID.search(why):
+                why = plain_reason(by_id[r.training_id]) or "Closes a skill gap for this role."
             out.append((by_id[r.training_id], why if len(why) <= 200 else why[:197] + "..."))
         return out
 
