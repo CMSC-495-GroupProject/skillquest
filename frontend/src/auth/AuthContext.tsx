@@ -77,5 +77,5 @@ export function useAuth(): AuthState {
 export function homeFor(me: Me): string {
   if (me.role === "manager") return "/reviews";
   if (me.role === "admin") return "/admin";
-  return me.assessed_at ? "/roadmap" : "/assessment";
+  return me.assessed_at ? "/home" : "/assessment";
 }

@@ -1,0 +1,184 @@
+import { Link } from "react-router-dom";
+import { api } from "../api/client";
+import type { Badge, BadgeInfo, RecommendationSet, Roadmap, RoleSummary } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { useLoad } from "../hooks";
+import {
+  BadgeEmblem, Button, ButtonLink, Card, CardHeader, Chip, EmptyState, ErrorNotice, ErrorState, LevelMeter, MeterLegend,
+  Page, PageHeader, PageSkeleton, ProgressRing, StatusDot,
+} from "../ui/components";
+import { IconArrowRight, IconCompass } from "../ui/icons";
+import { firstName, greeting, MILESTONES, shortDate, STATUS_TEXT, useProgress } from "./shared";
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+  "November", "December"];
+
+/** Employee home: progress toward the target role, the next course, gaps, recent activity and badges. */
+export default function Home() {
+  const { me } = useAuth();
+  const id = me!.employee_id;
+  const data = useLoad(async () => {
+    const [roadmap, roles, badges, catalog] = await Promise.all([
+      api.get<Roadmap>(`/employees/${id}/roadmap`),
+      api.get<{ roles: RoleSummary[] }>("/roles"),
+      api.get<{ badges: Badge[] }>(`/employees/${id}/badges`),
+      api.get<{ badges: BadgeInfo[] }>("/badges"),
+    ]);
+    const rec = roadmap.recommendation_id
+      ? await api.get<RecommendationSet>(`/recommendations/${roadmap.recommendation_id}`).catch(() => null)
+      : null;
+    return { roadmap, roles: roles.roles, badges: badges.badges, catalog: catalog.badges, rec };
+  }, [id]);
+  const progress = useProgress(id, data.reload);
+
+  const now = new Date();
+  const eyebrow = `${DAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}`;
+  const hello = `${greeting(now)}, ${firstName(me!.name)}.`;
+
+  if (data.loading && !data.data) return <PageSkeleton />;
+  if (!data.data) return <Page><PageHeader eyebrow={eyebrow} title={hello} /><ErrorState error={data.error} onRetry={data.reload} /></Page>;
+
+  const { roadmap, roles, badges, catalog, rec } = data.data;
+  const role = roles.find((r) => r.id === roadmap.target_role_id);
+  const items = roadmap.items;
+
+  if (!items.length) {
+    return (
+      <Page>
+        <PageHeader eyebrow={eyebrow} title={hello} lede="Pick the role you want next and we will build a short course plan for it." />
+        <Card soft>
+          <EmptyState icon={<IconCompass size={22} />} title="You do not have a roadmap yet"
+            action={<ButtonLink to="/recommendations">Choose a target role</ButtonLink>}>
+            We compare your skills with the role, then rank the courses that close the gap.
+          </EmptyState>
+        </Card>
+      </Page>
+    );
+  }
+
+  const done = items.filter((i) => i.status === "completed").length;
+  const next = items.find((i) => i.status === "in_progress") ?? items.find((i) => i.status === "not_started");
+  const milestones = MILESTONES.map((m) => {
+    const list = items.filter((i) => i.milestone === m);
+    return { name: m, list, done: list.filter((i) => i.status === "completed").length };
+  }).filter((m) => m.list.length);
+  const current = milestones.find((m) => m.done < m.list.length) ?? milestones[milestones.length - 1]!;
+  const gaps = (rec?.gaps ?? []).slice().sort((a, b) => b.gap - a.gap).slice(0, 4);
+  const recent = items.filter((i) => i.updated_at).sort((a, b) => (b.updated_at! > a.updated_at! ? 1 : -1)).slice(0, 3);
+  const earnedIds = new Set(badges.map((b) => b.badge_id));
+
+  return (
+    <Page>
+      <div className="dash-head">
+        <PageHeader eyebrow={eyebrow} title={hello} lede={
+          <>You are {roadmap.progress_pct}% of the way to <strong>{role?.title ?? "your target role"}</strong>. {done} of {items.length} courses done.</>
+        } />
+        <ProgressRing value={roadmap.progress_pct} label="Roadmap progress" />
+      </div>
+
+      <div className="dash-milestones" style={{ gridTemplateColumns: milestones.map((m) => `${m.list.length}fr`).join(" ") }}>
+        {milestones.map((m) => (
+          <div key={m.name} className="dash-milestone">
+            <div className="ui-progress"><span style={{ width: `${(m.done / m.list.length) * 100}%` }} /></div>
+            <div className="ui-spread">
+              <span className={m === current ? "dash-milestone__name is-current" : "dash-milestone__name"}>{m.name}</span>
+              <span className="ui-card__meta ui-num">{m.done}/{m.list.length}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <ErrorNotice error={progress.error} />
+
+      <div className="ui-grid">
+        <Card soft className="ui-span-8" label="Up next">
+          {next ? (
+            <>
+              <div className="ui-row">
+                <Chip onFill tone="strong">Up next</Chip>
+                <Chip onFill>{next.milestone}</Chip>
+                {next.status === "in_progress" ? <Chip onFill>{STATUS_TEXT.in_progress}</Chip> : null}
+              </div>
+              <h2 className="dash-next__title">{next.title}</h2>
+              <p className="ui-muted">{next.reason}</p>
+              <div className="ui-row ui-card__foot" style={{ paddingTop: 6 }}>
+                {next.status === "not_started" ? (
+                  <Button busy={progress.pending === next.training_id}
+                    onClick={() => void progress.update(next.training_id, next.title, "in_progress")}>Start course</Button>
+                ) : (
+                  <Button busy={progress.pending === next.training_id}
+                    onClick={() => void progress.update(next.training_id, next.title, "completed")}>Mark complete</Button>
+                )}
+                <ButtonLink to="/roadmap" variant="secondary">View roadmap</ButtonLink>
+              </div>
+            </>
+          ) : (
+            <EmptyState title="Roadmap complete" action={<ButtonLink to="/recommendations">Pick your next role</ButtonLink>}>
+              You finished every course on this roadmap.
+            </EmptyState>
+          )}
+        </Card>
+
+        <Card className="ui-span-4">
+          <CardHeader title="Skill gaps" meta={role ? `for ${role.title}` : undefined} />
+          {gaps.length ? (
+            <ul className="ui-list dash-gaps">
+              {gaps.map((g) => (
+                <li key={g.skill_id}>
+                  <div className="ui-spread"><span>{g.name}</span><span className="ui-card__meta ui-num">{g.current} of {g.required}</span></div>
+                  <LevelMeter have={g.current} need={g.required} label={g.name} />
+                </li>
+              ))}
+            </ul>
+          ) : <p className="ui-muted">No gaps left for this role.</p>}
+          <div className="ui-card__foot"><MeterLegend /></div>
+        </Card>
+
+        <Card className="ui-span-8" flush>
+          <div className="dash-list-head">
+            <CardHeader title={current.name} meta={`${current.done} of ${current.list.length} complete`} />
+          </div>
+          <ul className="ui-list">
+            {current.list.map((i) => (
+              <li key={i.training_id} className="dash-course">
+                <StatusDot status={i.status} />
+                <span className={i.status === "completed" ? "dash-course__title is-done" : "dash-course__title"}>{i.title}</span>
+                <span className="ui-card__meta">{i.status === "completed" ? `Done ${shortDate(i.completed_at)}` : STATUS_TEXT[i.status]}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="dash-list-foot"><Link to="/roadmap">Full roadmap <IconArrowRight size={13} /></Link></div>
+        </Card>
+
+        <div className="ui-span-4 ui-stack">
+          <Card>
+            <CardHeader title="Recent" />
+            {recent.length ? (
+              <ul className="ui-list dash-recent">
+                {recent.map((i) => (
+                  <li key={i.training_id}>
+                    <span>{i.status === "completed" ? "Completed" : "Started"} <strong>{i.title}</strong></span>
+                    <span className="ui-card__meta">{shortDate(i.updated_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="ui-muted">Start a course and it shows up here.</p>}
+          </Card>
+          <Card>
+            <CardHeader title="Achievements" meta={`${badges.length} of ${catalog.length}`} />
+            <div className="ui-row" style={{ gap: 10 }}>
+              {catalog.map((b) => (
+                <span key={b.badge_id} title={b.name}>
+                  <BadgeEmblem earned={earnedIds.has(b.badge_id)} />
+                  <span className="sr-only">{b.name}: {earnedIds.has(b.badge_id) ? "earned" : "locked"}</span>
+                </span>
+              ))}
+            </div>
+            <Link to="/badges" className="ui-card__meta">See all achievements</Link>
+          </Card>
+        </div>
+      </div>
+    </Page>
+  );
+}

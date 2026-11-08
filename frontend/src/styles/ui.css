@@ -289,3 +289,54 @@ button { font: inherit; color: inherit; }
   .login__aside { display: none; }
   .login__brand-sm { display: block; margin-bottom: 24px; }
 }
+
+/* ---------- dashboard ---------- */
+.dash-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
+.dash-head > .ui-page-head { flex: 1; }
+.dash-milestones { display: grid; gap: 12px; }
+.dash-milestone { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dash-milestone__name { font-size: 13px; color: var(--sq-text-2); }
+.dash-milestone__name.is-current { color: var(--sq-ink); font-weight: 600; }
+.dash-next__title { font-size: 24px; line-height: 1.2; font-weight: 600; letter-spacing: -0.5px; }
+.dash-gaps > li { display: flex; flex-direction: column; gap: 7px; padding: 10px 0; font-size: 14px; border-top: none; }
+.dash-list-head { padding: 20px 24px 6px; }
+.dash-list-foot { padding: 12px 24px 16px; font-size: 13px; border-top: 1px solid var(--sq-border-soft); }
+.dash-list-foot a { display: inline-flex; align-items: center; gap: 4px; }
+.dash-course { display: flex; align-items: center; gap: 12px; padding: 12px 24px; font-size: 14px; }
+.dash-course__title { flex: 1; min-width: 0; }
+.dash-course__title.is-done, .road-item__title.is-done { color: var(--sq-text-2); }
+.dash-recent > li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; font-size: 13px; }
+.dash-recent strong { font-weight: 500; }
+@media (max-width: 600px) { .dash-head { flex-direction: column-reverse; align-items: flex-start; } .dash-milestones { grid-template-columns: 1fr !important; } }
+
+/* ---------- roadmap ---------- */
+.road-head { padding: 20px 24px 16px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--sq-border-soft); }
+.road-step { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-right: 10px; border-radius: 50%; background: var(--sq-fill-2); font-size: 12px; font-weight: 600; vertical-align: 1px; }
+.road-item { display: flex; align-items: flex-start; gap: 14px; padding: 16px 24px; }
+.road-item > .ui-status { margin-top: 2px; }
+.road-item__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.road-item__title { font-size: 15px; font-weight: 500; }
+.road-item__actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 600px) { .road-item { flex-wrap: wrap; } .road-item__actions { width: 100%; justify-content: flex-start; padding-left: 32px; } }
+.badge-card { flex-direction: row; align-items: flex-start; gap: 18px; }
+.badge-card > div:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.badge-card .ui-card__foot { margin-top: 0; }
+
+/* ---------- skills ---------- */
+.stat { display: block; font-size: 30px; font-weight: 600; letter-spacing: -0.8px; line-height: 1.1; }
+.skill-rate { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; flex-wrap: wrap; }
+.skill-rate__name { font-size: 15px; font-weight: 500; }
+.skill-view { display: grid; grid-template-columns: minmax(0, 1fr) 120px auto; align-items: center; gap: 16px; padding: 11px 0; font-size: 14px; }
+.skill-view .ui-chip { justify-self: end; }
+.assess-steps { display: flex; gap: 6px; flex-wrap: wrap; }
+.assess-step { border: 1px solid var(--sq-border); background: transparent; border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--sq-text-2); cursor: pointer; }
+.assess-step.is-current { background: var(--sq-ink); border-color: var(--sq-ink); color: var(--sq-on-ink); }
+
+/* ---------- recommendations ---------- */
+.rec-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; }
+@media (max-width: 600px) { .rec-form { grid-template-columns: 1fr; } }
+.rec-list { list-style: none; margin: 0; padding: 0; gap: 12px; }
+.rec-card { display: flex; gap: 16px; align-items: flex-start; }
+.rec-card__num { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--sq-ink); color: var(--sq-on-ink); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
+.gap-chart > li { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; font-size: 14px; border-top: none; }
+.gap-chart .ui-chip { align-self: flex-start; }

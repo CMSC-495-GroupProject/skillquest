@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { homeFor, useAuth } from "./auth/AuthContext";
 import Admin from "./pages/Admin";
+import EmployeeHome from "./pages/Home";
 import Login from "./pages/Login";
 import Recommendations from "./pages/Recommendations";
 import { ReviewDetail, ReviewQueue } from "./pages/Reviews";
@@ -24,6 +25,7 @@ export default function App() {
       <Route element={<AppShell />}>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/home" element={<RequireRole roles={[...employee]}><EmployeeHome /></RequireRole>} />
         <Route path="/assessment" element={<RequireRole roles={[...employee]}><Assessment /></RequireRole>} />
         <Route path="/profile" element={<RequireRole roles={[...employee]}><ProfilePage /></RequireRole>} />
         <Route path="/recommendations" element={<RequireRole roles={[...employee]}><Recommendations /></RequireRole>} />

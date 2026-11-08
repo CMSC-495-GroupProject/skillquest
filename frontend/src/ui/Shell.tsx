@@ -4,7 +4,7 @@ import type { Me, Role } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ButtonLink, EmptyState, PageSkeleton } from "./components";
 import {
-  IconAward, IconChart, IconCompass, IconInbox, IconLayers, IconLogOut, IconMap, IconMonitor, IconMoon,
+  IconAward, IconChart, IconCompass, IconHome, IconInbox, IconLayers, IconLogOut, IconMap, IconMonitor, IconMoon,
   IconSearch, IconSun,
 } from "./icons";
 import { useTheme, type ThemeChoice } from "./theme";
@@ -13,6 +13,7 @@ interface NavItem { to: string; label: string; short: string; icon: (p: { size?:
 
 export const NAV: Record<Role, NavItem[]> = {
   employee: [
+    { to: "/home", label: "Home", short: "Home", icon: IconHome },
     { to: "/roadmap", label: "Roadmap", short: "Roadmap", icon: IconMap },
     { to: "/recommendations", label: "Find courses", short: "Courses", icon: IconCompass },
     { to: "/profile", label: "Skills", short: "Skills", icon: IconLayers },

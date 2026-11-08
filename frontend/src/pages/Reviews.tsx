@@ -4,7 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { EscalationDetail, EscalationPage, TrainingSummary } from "../api/types";
 import { ErrorMessage, Loading, Notice } from "../components";
 import { toApiError, useDraft, useLoad } from "../hooks";
-import { GapTable, SourceNote } from "./Recommendations";
+import { GapChart, SourceNote } from "./Recommendations";
 
 const REASONS = {
   low_confidence: "Low confidence",
@@ -105,7 +105,7 @@ export function ReviewDetail() {
       {detail.comment && <blockquote>{detail.comment}</blockquote>}
       <SourceNote source={rec.source} />
       <div className="two-col">
-        <GapTable rec={rec} />
+        <GapChart rec={rec} />
         <div>
           <h2>Suggested courses</h2>
           <ol>{rec.recommendations.map((r) => <li key={r.training_id}><strong>{r.title}</strong>: {r.reason}</li>)}</ol>
