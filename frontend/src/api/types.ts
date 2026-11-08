@@ -30,10 +30,14 @@ export interface RoleSummary {
   level: number;
 }
 
+export type SkillSource = "self" | "assessment" | "import" | "training";
+
 export interface ProfileSkill {
   skill_id: number;
   name: string;
+  category: string;
   proficiency: number;
+  source: SkillSource;
 }
 
 export interface Profile {
@@ -78,6 +82,8 @@ export interface RoadmapItem {
   status: Status;
   milestone: string;
   reason: string;
+  updated_at: string | null;
+  completed_at: string | null;
 }
 
 export interface Roadmap {
@@ -99,6 +105,13 @@ export interface Badge {
   name: string;
   description: string;
   earned_on: string;
+}
+
+export interface BadgeInfo {
+  badge_id: number;
+  code: "first_course" | "milestone" | "five_courses" | "roadmap_complete";
+  name: string;
+  description: string;
 }
 
 export type EscalationReason = "low_confidence" | "no_matching_training" | "employee_request";
@@ -135,6 +148,8 @@ export interface TrainingSummary {
   level: number;
   hours: number;
   provider: string;
+  description: string;
+  skills: { skill_id: number; name: string; raises_to: number }[];
 }
 
 export interface ImportResult {

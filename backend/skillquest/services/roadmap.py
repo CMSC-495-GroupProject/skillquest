@@ -32,9 +32,13 @@ class RoadmapService:
             return Roadmap(employee_id, row["career_goal_role_id"], 0.0, ())
         rec = RecommendationRepository(self.conn).to_domain(rec_row)
         courses = TrainingRepository(self.conn).by_ids([r.training_id for r in rec.recommendations])
-        statuses = self.roadmap.statuses(employee_id)
-        items = tuple(RoadmapItem(r.training_id, r.title, r.priority, statuses.get(r.training_id, "not_started"),
-                                  milestone_for(courses[r.training_id].level), r.reason) for r in rec.recommendations)
+        rows = self.roadmap.rows(employee_id)
+        items = tuple(RoadmapItem(r.training_id, r.title, r.priority,
+                                  rows[r.training_id]["status"] if r.training_id in rows else "not_started",
+                                  milestone_for(courses[r.training_id].level), r.reason,
+                                  rows[r.training_id]["updated_at"] if r.training_id in rows else None,
+                                  rows[r.training_id]["completed_at"] if r.training_id in rows else None)
+                      for r in rec.recommendations)
         return Roadmap(employee_id, rec_row["role_id"], _progress(items), items, rec.source, rec.recommendation_id)
 
     def record_progress(self, employee_id: int, training_id: int, status: str) -> ProgressResult:
@@ -91,5 +95,6 @@ def roadmap_json(roadmap: Roadmap) -> dict:
         "recommendation_id": roadmap.recommendation_id,
         "updated_by_reviewer": roadmap.source == "reviewer",
         "items": [{"training_id": i.training_id, "title": i.title, "priority": i.priority, "status": i.status,
-                   "milestone": i.milestone, "reason": i.reason} for i in roadmap.items],
+                   "milestone": i.milestone, "reason": i.reason, "updated_at": i.updated_at,
+                   "completed_at": i.completed_at} for i in roadmap.items],
     }

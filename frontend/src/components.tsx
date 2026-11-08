@@ -1,8 +1,5 @@
 import type { ReactNode } from "react";
-import { NavLink, Navigate, Outlet } from "react-router-dom";
 import type { ApiError } from "./api/client";
-import type { Role } from "./api/types";
-import { useAuth } from "./auth/AuthContext";
 
 export function ErrorMessage({ error }: { error: ApiError | null }) {
   if (!error) return null;
@@ -61,46 +58,4 @@ export function LevelPicker({ name, value, onChange, allowZero = true }: {
       ))}
     </fieldset>
   );
-}
-
-const NAV: Record<Role, [string, string][]> = {
-  employee: [["/roadmap", "Roadmap"], ["/recommendations", "Find courses"], ["/profile", "My skills"],
-    ["/badges", "Badges"]],
-  manager: [["/reviews", "Review queue"]],
-  admin: [["/admin", "Admin"], ["/reviews", "Review queue"]],
-};
-
-export function Layout() {
-  const { me, logout } = useAuth();
-  return (
-    <>
-      <header className="topbar">
-        <NavLink to="/" className="brand">SkillQuest</NavLink>
-        {me && (
-          <nav aria-label="Main">
-            {NAV[me.role].map(([to, label]) => (
-              <NavLink key={to} to={to}>{label}</NavLink>
-            ))}
-          </nav>
-        )}
-        {me && (
-          <div className="user">
-            <span>{me.name}</span>
-            <button className="link" onClick={logout}>Log out</button>
-          </div>
-        )}
-      </header>
-      <main className="container">
-        <Outlet />
-      </main>
-    </>
-  );
-}
-
-export function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }) {
-  const { me, loading } = useAuth();
-  if (loading) return <Loading />;
-  if (!me) return <Navigate to="/login" replace />;
-  if (!roles.includes(me.role)) return <Navigate to="/" replace />;
-  return <>{children}</>;
 }
