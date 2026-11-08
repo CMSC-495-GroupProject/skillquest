@@ -193,7 +193,7 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
   );
 }
 
-export function ProgressRing({ value, size = 84, label }: { value: number; size?: number; label: string }) {
+export function ProgressRing({ value, size = 72, label }: { value: number; size?: number; label: string }) {
   const v = Math.max(0, Math.min(100, Math.round(value)));
   const stroke = 6;
   const r = (size - stroke) / 2;
