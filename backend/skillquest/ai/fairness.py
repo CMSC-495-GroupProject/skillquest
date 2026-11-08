@@ -36,8 +36,8 @@ def _ranking(result) -> list[int]:
     return [r.training_id for r in result.recommendations]
 
 
-def run(conn: sqlite3.Connection, ranker: Ranker | None = None, role_ids: tuple[int, ...] = (2, 14, 38)
-        ) -> FairnessReport:
+def run(conn: sqlite3.Connection, ranker: Ranker | None = None, role_ids: tuple[int, ...] = (2, 14, 38),
+        prompt_version: str | None = None) -> FairnessReport:
     """Two employees with identical skills but different names, departments and managers must get identical
     results for every role checked, and no prompt may contain a name, email or employee ID."""
     spy = _Spy(ranker or FakeRanker())
@@ -52,7 +52,7 @@ def run(conn: sqlite3.Connection, ranker: Ranker | None = None, role_ids: tuple[
         repo.replace_skills(a, skills, "assessment")
         repo.replace_skills(b, skills, "assessment")
     try:
-        svc = RecommendationService(conn, spy)
+        svc = RecommendationService(conn, spy, prompt_version=prompt_version)
         for role_id in role_ids:
             ra, rb = svc.recommend(a, role_id, persist=False), svc.recommend(b, role_id, persist=False)
             same = _ranking(ra) == _ranking(rb) and ra.gaps == rb.gaps
