@@ -1,10 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { EscalationReason, RecommendationSet, RoleSummary } from "../api/types";
+import type { EscalationReason, RecommendationSet, RoleSummary, TrainingSummary } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { ErrorMessage, Loading, Notice } from "../components";
 import { toApiError, useDraft, useLoad } from "../hooks";
+import {
+  Button, ButtonLink, Card, CardHeader, Chip, ErrorNotice, Notice, Page, PageHeader, SelectField, Skeleton, TextArea,
+} from "../ui/components";
+import { IconArrowRight, IconCheck } from "../ui/icons";
+import { useToast } from "../ui/toast";
 
 export function SourceNote({ source }: { source: RecommendationSet["source"] }) {
   if (source === "rule_based")
@@ -17,45 +21,56 @@ export function SourceNote({ source }: { source: RecommendationSet["source"] }) 
   return null;
 }
 
-export function GapTable({ rec }: { rec: RecommendationSet }) {
+/** Each gap as a bar: filled to the current level, a tick at the level the role needs. */
+export function GapChart({ rec }: { rec: RecommendationSet }) {
   if (!rec.gaps.length) return null;
   return (
-    <table className="gaps">
-      <caption>Your skill gaps for this role</caption>
-      <thead>
-        <tr><th scope="col">Skill</th><th scope="col">You</th><th scope="col">Needed</th><th scope="col">Course available</th></tr>
-      </thead>
-      <tbody>
-        {rec.gaps.map((g) => (
-          <tr key={g.skill_id}>
-            <td>{g.name}</td><td>{g.current}</td><td>{g.required}</td>
-            <td>{g.matched ? "Yes" : <strong>No: needs a reviewer</strong>}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <ul className="ui-list gap-chart" aria-label="Your skill gaps for this role">
+      {rec.gaps.map((g) => (
+        <li key={g.skill_id}>
+          <div className="ui-spread">
+            <span>{g.name}</span>
+            <span className="ui-card__meta ui-num">You {g.current} · Needed {g.required}</span>
+          </div>
+          <div className="ui-gapbar" role="img" aria-label={`${g.name}: you have ${g.current}, the role needs ${g.required}`}>
+            <span className="ui-gapbar__have" style={{ width: `${(g.current / 5) * 100}%` }} />
+            <span className="ui-gapbar__need" style={{ left: `calc(${(g.required / 5) * 100}% - 1px)` }} />
+          </div>
+          {!g.matched ? <Chip tone="warning">No: needs a reviewer</Chip> : null}
+        </li>
+      ))}
+    </ul>
   );
 }
 
 function Feedback({ recId, trainingId }: { recId: string; trainingId: number }) {
-  const [sent, setSent] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
   async function send(event: "helpful" | "not_helpful") {
-    await api.post(`/recommendations/${recId}/feedback`, { training_id: trainingId, event });
-    setSent(event);
+    setBusy(true);
+    try {
+      await api.post(`/recommendations/${recId}/feedback`, { training_id: trainingId, event });
+      setSent(true);
+    } finally {
+      setBusy(false);
+    }
   }
-  if (sent) return <span className="muted">Thanks for the feedback.</span>;
+  if (sent) return <span className="ui-card__meta ui-row"><IconCheck size={13} />Thanks for the feedback</span>;
   return (
-    <span className="feedback">
-      <button type="button" className="small" onClick={() => void send("helpful")}>Helpful</button>
-      <button type="button" className="small" onClick={() => void send("not_helpful")}>Not helpful</button>
+    <span className="ui-row" style={{ gap: 4 }}>
+      <span className="ui-card__meta" style={{ marginRight: 4 }}>Useful?</span>
+      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void send("helpful")}>Helpful</Button>
+      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void send("not_helpful")}>Not helpful</Button>
     </span>
   );
 }
 
 function AskForReview({ rec }: { rec: RecommendationSet }) {
+  const toast = useToast();
   const [comment, setComment, clear] = useDraft(`escalate-${rec.recommendation_id}`, "");
   const [open, setOpen] = useState(rec.escalation_suggested);
   const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const reason: EscalationReason = rec.gaps.some((g) => !g.matched)
     ? "no_matching_training"
@@ -63,34 +78,59 @@ function AskForReview({ rec }: { rec: RecommendationSet }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    setBusy(true);
     try {
       await api.post(`/recommendations/${rec.recommendation_id}/escalate`, { reason, comment: comment || null });
       clear();
       setDone(true);
+      toast("Sent for review");
     } catch (err) {
       setError(toApiError(err));
+    } finally {
+      setBusy(false);
     }
   }
 
   if (done) return <Notice kind="success">Sent to your manager for review. Your roadmap updates when they respond.</Notice>;
   if (!open)
-    return <button type="button" className="link" onClick={() => setOpen(true)}>Not right for you? Ask HR to review</button>;
+    return <p className="ui-card__meta">Not right for you? <button type="button" className="ui-link-btn" onClick={() => setOpen(true)}>Ask HR to review</button></p>;
   return (
-    <form onSubmit={submit} className="review-request">
-      {rec.escalation_suggested && (
-        <p><strong>These suggestions may not fully cover your gaps.</strong> A manager or HR reviewer can adjust them.</p>
-      )}
-      <label htmlFor="comment">Anything the reviewer should know? (optional)</label>
-      <textarea id="comment" maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} />
-      <ErrorMessage error={error} />
-      <button type="submit" className="primary">Ask HR to review</button>
-    </form>
+    <Card soft>
+      <form onSubmit={submit} className="ui-stack" style={{ gap: 12 }}>
+        <CardHeader title="Ask for a review" />
+        {rec.escalation_suggested ? (
+          <p className="ui-muted">These suggestions may not fully cover your gaps. A manager or HR reviewer can adjust them.</p>
+        ) : null}
+        <TextArea label="Anything the reviewer should know? (optional)" maxLength={500} value={comment}
+          hint={`${comment.length}/500`} onChange={(e) => setComment(e.target.value)} />
+        <ErrorNotice error={error} />
+        <div><Button type="submit" busy={busy}>Ask HR to review</Button></div>
+      </form>
+    </Card>
+  );
+}
+
+function ResultsSkeleton() {
+  return (
+    <div className="ui-grid" role="status" aria-live="polite">
+      <span className="sr-only">Ranking courses for your gaps. This can take up to 10 seconds.</span>
+      <div className="ui-span-5"><Skeleton height={260} radius={20} /></div>
+      <div className="ui-span-7 ui-stack">
+        <Skeleton height={120} radius={20} /><Skeleton height={120} radius={20} />
+      </div>
+    </div>
   );
 }
 
 export default function Recommendations() {
   const { me } = useAuth();
-  const roles = useLoad(() => api.get<{ roles: RoleSummary[] }>("/roles"), []);
+  const catalog = useLoad(async () => {
+    const [roles, training] = await Promise.all([
+      api.get<{ roles: RoleSummary[] }>("/roles"),
+      api.get<{ training: TrainingSummary[] }>("/training").catch(() => ({ training: [] as TrainingSummary[] })),
+    ]);
+    return { roles: roles.roles, training: training.training };
+  }, []);
   const [roleId, setRoleId] = useState<number | null>(me?.career_goal_role_id ?? null);
   const [rec, setRec] = useState<RecommendationSet | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -110,48 +150,85 @@ export default function Recommendations() {
     }
   }
 
+  const roles = catalog.data?.roles ?? [];
+  const courses = new Map((catalog.data?.training ?? []).map((t) => [t.training_id, t]));
   const families = new Map<string, RoleSummary[]>();
-  for (const r of roles.data?.roles ?? []) families.set(r.family, [...(families.get(r.family) ?? []), r]);
+  for (const r of roles) families.set(r.family, [...(families.get(r.family) ?? []), r]);
+  const role = roles.find((r) => r.id === roleId);
 
   return (
-    <section className="card">
-      <h1>Find your learning path</h1>
-      <form onSubmit={submit} className="inline-form">
-        <label htmlFor="role">Target role</label>
-        <select id="role" value={roleId ?? ""} onChange={(e) => setRoleId(Number(e.target.value) || null)}>
-          <option value="">Choose a role</option>
-          {[...families.entries()].map(([family, list]) => (
-            <optgroup key={family} label={family}>
-              {list.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
-            </optgroup>
-          ))}
-        </select>
-        <button type="submit" className="primary" disabled={!roleId || busy}>Get recommendations</button>
-      </form>
-      {busy && <Loading label="Ranking courses for your gaps (this can take up to 10 seconds)" />}
-      <ErrorMessage error={roles.error ?? error} />
-      {error?.code === "CONFLICT" && <p><Link to="/assessment">Complete your self-assessment</Link> first.</p>}
+    <Page>
+      <PageHeader title="Find your learning path"
+        lede="Choose the role you want next. We compare it with your skills and rank the courses that close the gap." />
 
-      {rec && !busy && (
-        <div className="results">
+      <Card>
+        <form onSubmit={submit} className="rec-form">
+          <SelectField label="Target role" value={roleId ?? ""} disabled={catalog.loading}
+            onChange={(e) => setRoleId(Number(e.target.value) || null)}>
+            <option value="">Choose a role</option>
+            {[...families.entries()].map(([family, list]) => (
+              <optgroup key={family} label={family}>
+                {list.map((r) => <option key={r.id} value={r.id}>{r.title} (level {r.level})</option>)}
+              </optgroup>
+            ))}
+          </SelectField>
+          <Button type="submit" size="lg" busy={busy} disabled={!roleId || busy}>Get recommendations</Button>
+        </form>
+      </Card>
+
+      <ErrorNotice error={catalog.error ?? error} />
+      {error?.code === "CONFLICT" ? <p><Link to="/assessment">Complete your self-assessment</Link> first.</p> : null}
+      {busy ? <ResultsSkeleton /> : null}
+
+      {rec && !busy ? (
+        <>
           <SourceNote source={rec.source} />
-          {rec.message && <Notice kind={rec.gaps.length ? "warning" : "success"}>{rec.message}</Notice>}
-          <GapTable rec={rec} />
-          {rec.recommendations.length > 0 && (
-            <ol className="courses">
-              {rec.recommendations.map((r) => (
-                <li key={r.training_id}>
-                  <div className="course-title">{r.title}</div>
-                  <p>{r.reason}</p>
-                  <Feedback recId={rec.recommendation_id} trainingId={r.training_id} />
-                </li>
-              ))}
-            </ol>
-          )}
-          {rec.gaps.length > 0 && <AskForReview rec={rec} />}
-          {rec.recommendations.length > 0 && <p><Link to="/roadmap" className="button">Go to my roadmap</Link></p>}
-        </div>
-      )}
-    </section>
+          {rec.message ? <Notice kind={rec.gaps.length ? "warning" : "success"}>{rec.message}</Notice> : null}
+          <div className="ui-grid" style={{ alignItems: "start" }}>
+            {rec.gaps.length ? (
+              <Card className="ui-span-5">
+                <CardHeader title="Your skill gaps" meta={role?.title} />
+                <GapChart rec={rec} />
+                <div className="ui-legend ui-card__foot" aria-hidden="true">
+                  <span><i />You have</span><span><i style={{ width: 2, height: 10 }} />Role needs</span>
+                </div>
+              </Card>
+            ) : null}
+            {rec.recommendations.length ? (
+              <div className={rec.gaps.length ? "ui-span-7 ui-stack" : "ui-span-12 ui-stack"}>
+                <ol className="ui-stack rec-list" aria-label="Recommended courses">
+                  {rec.recommendations.map((r) => {
+                    const c = courses.get(r.training_id);
+                    return (
+                      <li key={r.training_id}>
+                        <Card as="article">
+                          <div className="rec-card">
+                            <span className="rec-card__num ui-num" aria-hidden="true">{r.priority}</span>
+                            <div className="ui-stack" style={{ gap: 8, flex: 1, minWidth: 0 }}>
+                              <h3 className="ui-card__title">{r.title}</h3>
+                              <p className="ui-muted" style={{ fontSize: 14 }}>{r.reason}</p>
+                              {c ? (
+                                <div className="ui-row">
+                                  <Chip>{c.hours} hours</Chip><Chip>Level {c.level}</Chip><Chip>{c.provider}</Chip>
+                                </div>
+                              ) : null}
+                              <Feedback recId={rec.recommendation_id} trainingId={r.training_id} />
+                            </div>
+                          </div>
+                        </Card>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            ) : null}
+          </div>
+          {rec.gaps.length ? <AskForReview rec={rec} /> : null}
+          {rec.recommendations.length ? (
+            <div><ButtonLink to="/roadmap">Go to my roadmap <IconArrowRight /></ButtonLink></div>
+          ) : null}
+        </>
+      ) : null}
+    </Page>
   );
 }

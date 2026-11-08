@@ -133,9 +133,109 @@ describe("routing", () => {
 
   it("keeps employees out of the review queue", async () => {
     tokenStore.set("tok");
-    mockFetch((url) => (url.endsWith("/me") ? { body: ANA } : { body: { target_role_id: 2, progress_pct: 0, source: null,
-      recommendation_id: null, updated_by_reviewer: false, items: [] } }));
+    mockFetch(employeeApi());
     renderApp("/reviews");
-    expect(await screen.findByRole("heading", { name: "Your roadmap" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /, Ana\.$/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Review queue" })).not.toBeInTheDocument();
+  });
+
+  it("shows a not-found page for unknown links", async () => {
+    mockFetch(() => ({ status: 401, body: {} }));
+    renderApp("/nowhere");
+    expect(await screen.findByText("This page does not exist")).toBeInTheDocument();
+  });
+});
+
+const ROADMAP = {
+  target_role_id: 2, progress_pct: 33, source: "model", recommendation_id: "r1", updated_by_reviewer: false,
+  items: [
+    { training_id: 1, title: "SQL Fundamentals", priority: 1, status: "completed", milestone: "Foundations",
+      reason: "Raises SQL.", updated_at: "2026-11-07 10:00:00", completed_at: "2026-11-07 10:00:00" },
+    { training_id: 2, title: "Data Visualization Basics", priority: 2, status: "in_progress", milestone: "Foundations",
+      reason: "Raises Data Visualization.", updated_at: "2026-11-08 09:00:00", completed_at: null },
+    { training_id: 3, title: "Statistics for Analysts", priority: 3, status: "not_started", milestone: "Intermediate",
+      reason: "Raises Statistics.", updated_at: null, completed_at: null },
+  ],
+};
+
+function employeeApi(overrides: Record<string, unknown> = {}): Handler {
+  return (url, init) => {
+    const path = url.replace(/^\/api/, "");
+    if (path in overrides) return { body: overrides[path] };
+    if (path === "/me") return { body: ANA };
+    if (path === "/roles") return { body: { roles: [{ id: 2, title: "Data Analyst", family: "Data Analyst", level: 2 }] } };
+    if (path.endsWith("/roadmap")) return { body: ROADMAP };
+    if (path === "/badges") return { body: { badges: [
+      { badge_id: 1, code: "first_course", name: "First Course Complete", description: "Completed your first course." },
+      { badge_id: 2, code: "milestone", name: "Milestone Reached", description: "Finished a milestone." },
+    ] } };
+    if (path.endsWith("/badges")) return { body: { badges: [
+      { badge_id: 1, name: "First Course Complete", description: "Completed your first course.", earned_on: "2026-11-07" },
+    ] } };
+    if (path.endsWith("/progress") && init?.method === "POST") return { body: { progress_pct: 66, badges_earned: ["Milestone Reached"] } };
+    if (path.startsWith("/recommendations/")) return { body: {
+      recommendation_id: "r1", source: "model", model_version: "v1", confidence: 0.8, escalation_suggested: false,
+      message: null, recommendations: [],
+      gaps: [{ skill_id: 7, name: "Statistics", current: 1, required: 3, gap: 2, matched: true }],
+    } };
+    return { status: 404, body: { error: { code: "NOT_FOUND", message: "Not found." } } };
+  };
+}
+
+describe("employee screens", () => {
+  it("dashboard shows progress, the next course and gaps", async () => {
+    tokenStore.set("tok");
+    mockFetch(employeeApi());
+    renderApp("/home");
+    expect(await screen.findByText("Data Visualization Basics", { selector: "h2" })).toBeInTheDocument();
+    expect(screen.getByText("Data Analyst", { selector: "strong" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Roadmap progress" })).toHaveAttribute("aria-valuenow", "33");
+    expect(screen.getByRole("img", { name: "Statistics: level 1 of 5, needs 3" })).toBeInTheDocument();
+    expect(screen.getByText("First Course Complete: earned")).toBeInTheDocument();
+  });
+
+  it("roadmap marks a course complete and celebrates the badge", async () => {
+    tokenStore.set("tok");
+    const fetchMock = mockFetch(employeeApi());
+    renderApp("/roadmap");
+    await userEvent.click(await screen.findByRole("button", { name: "Mark Data Visualization Basics complete" }));
+    expect(await screen.findByText("Badge earned: Milestone Reached", { selector: "p" })).toBeInTheDocument();
+    const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST")!;
+    expect(post[1]!.body).toBe(JSON.stringify({ training_id: 2, status: "completed" }));
+  });
+
+  it("achievements list locked badges too", async () => {
+    tokenStore.set("tok");
+    mockFetch(employeeApi());
+    renderApp("/badges");
+    expect(await screen.findByText("Milestone Reached")).toBeInTheDocument();
+    expect(screen.getByText("Locked")).toBeInTheDocument();
+    expect(screen.getByText(/^Earned /)).toBeInTheDocument();
+  });
+
+  it("assessment walks through skill areas and keeps answers between steps", async () => {
+    tokenStore.set("tok");
+    mockFetch(employeeApi({ "/skills": { skills: [
+      { id: 5, name: "SQL", category: "Data" }, { id: 9, name: "Negotiation", category: "Business" },
+    ] } }));
+    renderApp("/assessment");
+    expect(await screen.findByText("Step 1 of 3")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "3: Intermediate" }));
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("Step 2 of 3")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Review answers" }));
+    expect(screen.getByRole("img", { name: "SQL: level 3 of 5" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save my assessment" })).toBeEnabled();
+  });
+});
+
+describe("theme", () => {
+  it("switches to dark from the user menu", async () => {
+    tokenStore.set("tok");
+    mockFetch(employeeApi());
+    renderApp("/home");
+    await userEvent.click(await screen.findByRole("button", { name: "Account menu for Ana Lopez" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dark" }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
   });
 });
