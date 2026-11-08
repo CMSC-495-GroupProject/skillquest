@@ -1,12 +1,13 @@
 from flask import Blueprint, jsonify
 
-from skillquest.api.schemas import RecommendationBody
+from skillquest.api.schemas import FeedbackBody, RecommendationBody
 from skillquest.auth import current_user, ensure_can_read, login_required
 from skillquest.db import get_db
 from skillquest.errors import NotFoundError, parse_json
 from skillquest.repositories.catalog import SkillRepository
 from skillquest.repositories.employees import EmployeeRepository
 from skillquest.repositories.recommendations import RecommendationRepository
+from skillquest.services import feedback
 from skillquest.services.recommendations import RecommendationService, ranker_for_app, to_json
 
 bp = Blueprint("recommendations", __name__)
@@ -32,3 +33,11 @@ def get(recommendation_id: str):
         raise NotFoundError("Recommendation not found.")
     ensure_can_read(EmployeeRepository(conn).row(row["employee_id"]))
     return jsonify(to_json(RecommendationRepository(conn).to_domain(row), SkillRepository(conn).names()))
+
+
+@bp.post("/recommendations/<recommendation_id>/feedback")
+@login_required()
+def post_feedback(recommendation_id: str):
+    body = parse_json(FeedbackBody)
+    feedback.record(get_db(), recommendation_id, current_user().id, body.training_id, body.event)
+    return jsonify(accepted=True), 202
