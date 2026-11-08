@@ -4,7 +4,7 @@ import type { Me, Role } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ButtonLink, EmptyState, PageSkeleton } from "./components";
 import {
-  IconAward, IconBook, IconChart, IconCompass, IconHome, IconInbox, IconLayers, IconLogOut, IconMap, IconMonitor, IconMoon,
+  IconBook, IconChart, IconCompass, IconHome, IconInbox, IconLogOut, IconMap, IconMonitor, IconMoon, IconUser,
   IconSearch, IconSun,
 } from "./icons";
 import { useTheme, type ThemeChoice } from "./theme";
@@ -16,8 +16,7 @@ export const NAV: Record<Role, NavItem[]> = {
     { to: "/home", label: "Home", short: "Home", icon: IconHome },
     { to: "/roadmap", label: "Roadmap", short: "Roadmap", icon: IconMap },
     { to: "/catalog", label: "Catalog", short: "Catalog", icon: IconBook },
-    { to: "/profile", label: "Skills", short: "Skills", icon: IconLayers },
-    { to: "/badges", label: "Achievements", short: "Badges", icon: IconAward },
+    { to: "/profile", label: "Profile", short: "Profile", icon: IconUser },
   ],
   manager: [{ to: "/reviews", label: "Review queue", short: "Reviews", icon: IconInbox }],
   admin: [

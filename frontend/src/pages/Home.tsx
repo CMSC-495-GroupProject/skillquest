@@ -187,7 +187,7 @@ export default function Home() {
                 </span>
               ))}
             </div>
-            <Link to="/badges" className="ui-card__meta">See all achievements</Link>
+            <Link to="/profile#achievements" className="ui-card__meta">See all achievements</Link>
           </Card>
         </div>
       </div>

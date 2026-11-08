@@ -6,7 +6,7 @@ import EmployeeHome from "./pages/Home";
 import Login from "./pages/Login";
 import Recommendations from "./pages/Recommendations";
 import { ReviewDetail, ReviewQueue } from "./pages/Reviews";
-import Roadmap, { Badges } from "./pages/Roadmap";
+import Roadmap from "./pages/Roadmap";
 import { Assessment, ProfilePage } from "./pages/Skills";
 import { PageSkeleton } from "./ui/components";
 import { AppShell, NotFound, RequireRole } from "./ui/Shell";
@@ -32,7 +32,7 @@ export default function App() {
         <Route path="/profile" element={<RequireRole roles={[...employee]}><ProfilePage /></RequireRole>} />
         <Route path="/recommendations" element={<RequireRole roles={[...employee]}><Recommendations /></RequireRole>} />
         <Route path="/roadmap" element={<RequireRole roles={[...employee]}><Roadmap /></RequireRole>} />
-        <Route path="/badges" element={<RequireRole roles={[...employee]}><Badges /></RequireRole>} />
+        <Route path="/badges" element={<Navigate to="/profile#achievements" replace />} />
         <Route path="/reviews" element={<RequireRole roles={[...reviewers]}><ReviewQueue /></RequireRole>} />
         <Route path="/reviews/:id" element={<RequireRole roles={[...reviewers]}><ReviewDetail /></RequireRole>} />
         <Route path="/admin" element={<RequireRole roles={["admin"]}><Admin /></RequireRole>} />
