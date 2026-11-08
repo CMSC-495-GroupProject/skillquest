@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -257,8 +257,41 @@ describe("catalog and target role", () => {
     expect(screen.getByText("Negotiation Basics")).toBeInTheDocument();
     expect(screen.queryByText("SQL Fundamentals")).not.toBeInTheDocument();
     await userEvent.clear(screen.getByRole("searchbox", { name: "Search courses" }));
-    expect(await screen.findByText("SQL Fundamentals")).toBeInTheDocument();
-    expect(screen.getByText("Completed")).toBeInTheDocument();
+    const all = within(await screen.findByRole("list", { name: "Courses" }));
+    expect(all.getByText("SQL Fundamentals")).toBeInTheDocument();
+    expect(all.getByText("Completed")).toBeInTheDocument();
+  });
+
+  it("recommends for the chosen role, features popular courses and previews a course", async () => {
+    tokenStore.set("tok");
+    mockFetch(employeeApi({ "/training": { training: [
+      { training_id: 1, title: "SQL Fundamentals", level: 1, hours: 8, provider: "Internal Academy", description: "Builds SQL.",
+        learners: 5, skills: [{ skill_id: 5, name: "SQL", raises_to: 2 }] },
+      { training_id: 9, title: "Negotiation Basics", level: 1, hours: 6, provider: "PeopleWorks", description: "Builds negotiation.",
+        learners: 3, skills: [{ skill_id: 25, name: "Negotiation", raises_to: 2 }] },
+      { training_id: 26, title: "Statistics Essentials", level: 2, hours: 6, provider: "Internal Academy",
+        description: "Builds statistics.", learners: 0, skills: [{ skill_id: 7, name: "Statistics", raises_to: 3 }] },
+      { training_id: 27, title: "Applied Statistics", level: 3, hours: 10, provider: "DataCamp",
+        description: "More statistics.", learners: 0, skills: [{ skill_id: 7, name: "Statistics", raises_to: 4 }] },
+    ] } }));
+    renderApp("/catalog");
+    const forYou = within(await screen.findByRole("region", { name: "Recommended for Data Analyst" }));
+    expect(forYou.getByText("Statistics Essentials")).toBeInTheDocument();
+    expect(forYou.getAllByText("Raises Statistics 1 to 3")).toHaveLength(2);
+    expect(forYou.queryByText("SQL Fundamentals")).not.toBeInTheDocument();
+    const top = within(screen.getByRole("region", { name: "Featured" }));
+    expect(top.getByText("Negotiation Basics")).toBeInTheDocument();
+    expect(top.getByText("3 learners")).toBeInTheDocument();
+    expect(top.queryByText("SQL Fundamentals")).not.toBeInTheDocument(); // already on Ana's roadmap
+
+    await userEvent.click(forYou.getByRole("button", { name: "Statistics Essentials" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(sheet.getByRole("heading", { name: "Statistics Essentials" })).toBeInTheDocument();
+    expect(sheet.getByText("You 1 → 3")).toBeInTheDocument();
+    await userEvent.click(sheet.getByRole("button", { name: /Applied Statistics/ }));
+    expect(await sheet.findByRole("heading", { name: "Applied Statistics" })).toBeInTheDocument();
+    await userEvent.click(sheet.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("asks before a different target role replaces the roadmap", async () => {

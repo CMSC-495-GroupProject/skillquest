@@ -18,6 +18,8 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 - `GET /api/badges` badge catalog; roadmap items include `updated_at` and `completed_at`; profile skills include `category` and `source`; `/api/training` includes each course's description and skills.
 - Automated accessibility checks (axe) in the frontend tests.
 - Searchable course catalog with skill and level filters; the header search uses it.
+- Course preview: select a course to see what it teaches against your current levels, similar courses and your roadmap status. The catalog shows **Recommended for** your chosen role and **Featured** courses (most often on roadmaps), in compact cards.
+- `/api/training` includes `learners`, how many people have each course on their roadmap.
 - Downloadable CSV import templates.
 
 ## [0.1.0-alpha] - 2026-11-08

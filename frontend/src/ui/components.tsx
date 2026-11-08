@@ -4,7 +4,7 @@ import {
 } from "react";
 import { Link } from "react-router-dom";
 import type { ApiError } from "../api/client";
-import { IconAlert, IconCheck, IconInfo, IconLock } from "./icons";
+import { IconAlert, IconCheck, IconInfo, IconLock, IconX } from "./icons";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 
@@ -316,6 +316,45 @@ export function ErrorState({ error, onRetry }: { error: ApiError | null; onRetry
 }
 
 /* ---------- dialog ---------- */
+
+/** Modal side sheet: opens over the page from the right, closes on Escape, the backdrop or the X. */
+export function Sheet({ open, title, eyebrow, onClose, children }: {
+  open: boolean; title: ReactNode; eyebrow?: ReactNode; onClose: () => void; children?: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      if (typeof d.showModal === "function") d.showModal();
+      else d.setAttribute("open", "");
+    } else if (!open && d.open) {
+      if (typeof d.close === "function") d.close();
+      else d.removeAttribute("open");
+    }
+  }, [open]);
+  return (
+    <dialog ref={ref} className="ui-sheet" aria-labelledby={titleId}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      {open ? (
+        <div className="ui-sheet__body">
+          <div className="ui-spread" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
+            <div className="ui-stack" style={{ gap: 4 }}>
+              {eyebrow ? <p className="ui-eyebrow">{eyebrow}</p> : null}
+              <h2 id={titleId} className="ui-dialog__title">{title}</h2>
+            </div>
+            <Button variant="ghost" size="sm" className="ui-btn--icon" onClick={onClose} aria-label="Close" title="Close">
+              <IconX />
+            </Button>
+          </div>
+          {children}
+        </div>
+      ) : null}
+    </dialog>
+  );
+}
 
 export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = "Cancel", danger, busy, onConfirm, onCancel }: {
   open: boolean; title: string; children?: ReactNode; confirmLabel: string; cancelLabel?: string; danger?: boolean;
