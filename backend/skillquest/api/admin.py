@@ -3,7 +3,7 @@ from flask import Blueprint, jsonify, request
 from skillquest.auth import login_required
 from skillquest.db import get_db
 from skillquest.errors import ValidationError
-from skillquest.repositories.catalog import TrainingRepository
+from skillquest.repositories.catalog import SkillRepository, TrainingRepository
 from skillquest.repositories.recommendations import AuditLog, PromptRepository
 from skillquest.services.imports import import_csv
 
@@ -36,7 +36,20 @@ def audit():
 @bp.get("/training")
 @login_required()
 def training_catalog():
-    """Course list for the reviewer's replace picker."""
-    items = TrainingRepository(get_db()).list()
+    """Course catalog with the skills each course teaches."""
+    conn = get_db()
+    names = SkillRepository(conn).names()
+    items = TrainingRepository(conn).list()
     return jsonify(training=[{"training_id": t.id, "title": t.title, "level": t.level, "hours": t.duration_hours,
-                              "provider": t.provider} for t in items])
+                              "provider": t.provider, "description": t.description,
+                              "skills": [{"skill_id": s, "name": names[s], "raises_to": to} for s, to in t.skills]}
+                             for t in items])
+
+
+@bp.get("/badges")
+@login_required()
+def badge_catalog():
+    """Every badge and how to earn it, so locked badges can be shown."""
+    rows = get_db().execute("SELECT id, code, name, description FROM badges ORDER BY id").fetchall()
+    return jsonify(badges=[{"badge_id": r["id"], "code": r["code"], "name": r["name"],
+                            "description": r["description"]} for r in rows])

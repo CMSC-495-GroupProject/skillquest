@@ -105,3 +105,29 @@ def test_feedback_validation(client, ana, auth):
     m = auth("manager@skillquest.test")
     tid = rec["recommendations"][0]["training_id"]
     assert client.post(url, headers=m, json={"training_id": tid, "event": "helpful"}).status_code == 404
+
+
+def test_roadmap_items_carry_timestamps(client, ana):
+    h, rec = ana
+    tid = rec["recommendations"][0]["training_id"]
+    client.post("/api/employees/1/progress", headers=h, json={"training_id": tid, "status": "completed"})
+    item = client.get("/api/employees/1/roadmap", headers=h).get_json()["items"][0]
+    assert item["completed_at"] and item["updated_at"]
+    later = client.get("/api/employees/1/roadmap", headers=h).get_json()["items"][1]
+    assert later["completed_at"] is None
+
+
+def test_badge_catalog_lists_all_badges(client, auth):
+    badges = client.get("/api/badges", headers=auth()).get_json()["badges"]
+    assert [b["code"] for b in badges] == ["first_course", "milestone", "five_courses", "roadmap_complete"]
+
+
+def test_training_catalog_lists_skills(client, auth):
+    first = client.get("/api/training", headers=auth()).get_json()["training"][0]
+    assert first["skills"] == [{"skill_id": 5, "name": "SQL", "raises_to": 2}] and first["description"]
+
+
+def test_profile_skills_carry_source_and_category(client, ana):
+    h, _ = ana
+    skill = client.get("/api/employees/1/profile", headers=h).get_json()["skills"][0]
+    assert skill["source"] == "assessment" and skill["category"]

@@ -8,8 +8,12 @@ class RoadmapRepository:
         self.conn = conn
 
     def statuses(self, employee_id: int) -> dict[int, str]:
-        rows = self.conn.execute("SELECT training_id, status FROM roadmap_items WHERE employee_id = ?", (employee_id,))
-        return {r["training_id"]: r["status"] for r in rows}
+        return {t: row["status"] for t, row in self.rows(employee_id).items()}
+
+    def rows(self, employee_id: int) -> dict[int, sqlite3.Row]:
+        rows = self.conn.execute("SELECT training_id, status, updated_at, completed_at FROM roadmap_items "
+                                 "WHERE employee_id = ?", (employee_id,))
+        return {r["training_id"]: r for r in rows}
 
     def ensure(self, employee_id: int, training_ids: list[int]) -> None:
         self.conn.executemany("INSERT OR IGNORE INTO roadmap_items (employee_id, training_id) VALUES (?, ?)",

@@ -25,7 +25,8 @@ class EmployeeRepository(Repository[EmployeeProfile]):
 
     def skills_with_names(self, employee_id: int) -> list[dict]:
         rows = self.conn.execute(
-            "SELECT es.skill_id, s.name, es.proficiency FROM employee_skills es JOIN skills s ON s.id = es.skill_id "
+            "SELECT es.skill_id, s.name, s.category, es.proficiency, es.source FROM employee_skills es "
+            "JOIN skills s ON s.id = es.skill_id "
             "WHERE es.employee_id = ? ORDER BY s.name", (employee_id,))
         return [dict(r) for r in rows]
 

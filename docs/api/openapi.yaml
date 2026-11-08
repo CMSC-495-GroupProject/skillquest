@@ -294,14 +294,40 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /badges:
+    get:
+      tags: [Catalog]
+      operationId: listBadgeCatalog
+      summary: List every badge
+      description: All badges with how to earn them, so locked badges can be shown. Any signed-in user may call it.
+      responses:
+        '200':
+          description: The badge catalog.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadgeCatalog'
+              example:
+                badges:
+                  - badge_id: 1
+                    code: first_course
+                    name: First Course Complete
+                    description: Completed your first course.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /training:
     get:
       tags: [Catalog]
       operationId: listTraining
       summary: List training courses
       description: >-
-        Every course in the catalog. Used by the reviewer's replace picker. Any signed-in user
-        may call it.
+        Every course in the catalog with the skills it teaches and the level it raises each one to.
+        Used for course details and the reviewer's replace picker. Any signed-in user may call it.
       responses:
         '200':
           description: The course catalog.
@@ -319,11 +345,21 @@ paths:
                     level: 1
                     hours: 8
                     provider: Internal Academy
+                    description: Builds SQL.
+                    skills:
+                      - skill_id: 5
+                        name: SQL
+                        raises_to: 2
                   - training_id: 2
                     title: Intermediate SQL and Joins
                     level: 2
                     hours: 10
                     provider: Internal Academy
+                    description: Builds SQL.
+                    skills:
+                      - skill_id: 5
+                        name: SQL
+                        raises_to: 3
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '429':
@@ -1732,8 +1768,24 @@ components:
             $ref: '#/components/schemas/RequiredSkill'
     TrainingCourse:
       type: object
-      required: [training_id, title, level, hours, provider]
+      required: [training_id, title, level, hours, provider, description, skills]
       properties:
+        description:
+          type: string
+        skills:
+          type: array
+          description: Skills the course teaches and the level it raises each to.
+          items:
+            type: object
+            required: [skill_id, name, raises_to]
+            properties:
+              skill_id:
+                type: integer
+                minimum: 1
+              name:
+                type: string
+              raises_to:
+                $ref: '#/components/schemas/Proficiency'
         training_id:
           type: integer
           minimum: 1
@@ -1760,8 +1812,14 @@ components:
             $ref: '#/components/schemas/TrainingCourse'
     ProfileSkill:
       type: object
-      required: [skill_id, name, proficiency]
+      required: [skill_id, name, category, proficiency, source]
       properties:
+        category:
+          type: string
+        source:
+          type: string
+          enum: [self, assessment, import, training]
+          description: Where the current level came from.
         skill_id:
           type: integer
           minimum: 1
@@ -1953,6 +2011,15 @@ components:
         reason:
           type: string
           maxLength: 200
+        updated_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+          description: Last status change, or null if the course has not been touched.
+        completed_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
     Roadmap:
       type: object
       required: [target_role_id, progress_pct, source, recommendation_id, updated_by_reviewer, items]
@@ -2019,6 +2086,26 @@ components:
         earned_on:
           type: string
           format: date
+    BadgeCatalog:
+      type: object
+      required: [badges]
+      properties:
+        badges:
+          type: array
+          items:
+            type: object
+            required: [badge_id, code, name, description]
+            properties:
+              badge_id:
+                type: integer
+                minimum: 1
+              code:
+                type: string
+                enum: [first_course, milestone, five_courses, roadmap_complete]
+              name:
+                type: string
+              description:
+                type: string
     BadgeList:
       type: object
       required: [badges]

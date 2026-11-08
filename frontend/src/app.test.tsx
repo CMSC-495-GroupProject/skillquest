@@ -6,6 +6,8 @@ import { api, ApiError, tokenStore, UNAUTHENTICATED_EVENT } from "./api/client";
 import App from "./App";
 import { AuthProvider } from "./auth/AuthContext";
 import { useDraft } from "./hooks";
+import { ThemeProvider } from "./ui/theme";
+import { ToastProvider } from "./ui/toast";
 
 type Handler = (url: string, init?: RequestInit) => { status?: number; body: unknown; headers?: Record<string, string> };
 
@@ -21,9 +23,13 @@ function mockFetch(handler: Handler) {
 function renderApp(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
+      <ThemeProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
+      </ThemeProvider>
     </MemoryRouter>,
   );
 }
