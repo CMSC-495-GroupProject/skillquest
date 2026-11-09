@@ -204,11 +204,11 @@ export function ProfilePage() {
                                   : ev ? <EvidenceMark kind={ev.kind} label={ev.label} /> : <span className="ui-card__meta">Not rated</span>}
                               </span>
                               <span className="skill-view__act">
+                                {/* one next step per row: a quick check when there is one, otherwise ask the manager */}
                                 {(ev?.kind === "self" || ev?.kind === "import") && s.quick_check ? (
                                   <Link className="ui-btn ui-btn--ghost ui-btn--sm" to={`/quick-check/${s.id}`}
                                     aria-label={`Quick check for ${s.name}`}>Quick check</Link>
-                                ) : null}
-                                {ev?.kind === "self" && !waiting ? (
+                                ) : ev?.kind === "self" && !waiting ? (
                                   <Button size="sm" variant="ghost" onClick={() => void askManager([s.id])}
                                     aria-label={`Ask your manager to confirm ${s.name}`}>Ask manager</Button>
                                 ) : null}

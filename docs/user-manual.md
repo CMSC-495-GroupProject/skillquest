@@ -25,37 +25,50 @@ The bar at the top holds the main sections: **Home**, **Roadmap**, **Catalog** a
 
 ### Home
 
-After you log in, **Home** shows the hours left and your badge count beside the greeting, then one card: the course to take next, what it teaches and the skill level it takes you to (with **Start course** or **Mark complete**), beside your roadmap progress and the milestones up to your target role. Below it are your courses (switch between **To do** and **Done**; select one to preview it), your largest skill gaps with the course that closes each one, and your badges with progress toward the next.
+After you log in, **Home** shows the hours left, the date you will be ready by at your weekly pace, and your badge count beside the greeting. If you finished a course, a card asks whether you now have the level it teaches (see [Follow your roadmap](#4-follow-your-roadmap)). If you have fallen more than a week behind your pace, a short note says so. Then comes one card: the course to take next, what it teaches and the skill level it takes you to (with **Start course** or **Mark complete**), beside your roadmap progress and the milestones up to your target role. Below it are your courses (switch between **To do** and **Done**; select one to preview it), your largest skill gaps with the course that closes each one, and your badges with progress toward the next.
 
 ![Home](images/09-home.jpg)
 
-### 1. Rate your skills
+### 1. Choose your goal and rate your skills
 
-The first time you log in, SkillQuest walks you through your skills one area at a time (Business, Data, Engineering and so on). Rate each skill you have from 1 (beginner) to 5 (expert) and leave the rest as **None**. The guide at the top says what each level means. Use **Next** and **Back**, or jump to an area with the buttons above the list. The last step shows all your answers before you select **Save my assessment**. This becomes your starting profile.
+The first time you log in, SkillQuest asks where you want to go next: pick a career path, then a level on its ladder, and select **Rate my skills**. You then rate only the skills that role needs (usually four to six), one at a time; the list on the left shows your progress and lets you go back to any skill.
+
+For each skill, pick the sentence that sounds most like you today, such as "I join several tables and use GROUP BY, subqueries and CTEs on my own" for SQL level 3, or **Not yet** if you have not used it. If you are unsure between two, pick the lower one. Then say how sure you are: **Guessing**, **Fairly sure** or **Sure, I do this at work**. Levels from your HR record are already selected; keep them or pick another.
+
+The level the role needs stays hidden while you rate, so it does not sway your answers. The last step shows each answer next to what the role needs; select **Save and see my path**. Skills you add later from your profile are kept too.
 
 ![Skills self-assessment](images/02-assessment.jpg)
 
-### 2. Choose a target role
+### 2. Find your learning path
 
-From **Roadmap** (or the empty Home screen), select **Change target role** or **Choose a target role**. Pick a career path, then a level on its ladder (your goal and your current roadmap are marked). Under the ladder you see how many of that role's skills you already meet. Then select **Get recommendations**. Ranking takes a few seconds. The ranked courses become your roadmap. If you already have a roadmap for a different role, SkillQuest shows how many courses it has and asks before replacing it; progress on courses that stay on the list is kept.
+From **Roadmap** (or the empty Home screen), select **Change target role** or **Choose a target role**.
 
-You see:
+**Roles that fit you** lists every role, closest first: the hours of courses you would need, the date you would be ready by at your pace, how many of the role's skills you already meet, the skills still to grow, and how many of its courses also count toward your goal. Filter by **Your career path** or **New direction**. Tick **Compare** on up to three roles to see them side by side; when every course for one role is also on your goal's path, a note points out that it is a stepping stone. **Browse all career paths** shows every path and level instead. People who have not rated any skills see that list first.
 
-- **Your skill gaps**: a bar for each skill the role needs. The filled part is your level and the tick mark is the level the role needs. "No: needs a reviewer" means no course covers that skill.
-- **Ranked courses**: the best next step first, with a sentence explaining which gap it closes, plus the course length, level and provider.
-- **Thumbs up / thumbs down** buttons. Your ratings help improve future recommendations; they never affect you personally.
+![Roles that fit you](images/13-role-matches.jpg)
 
-![Recommendations](images/03-recommendations.jpg)
+Select **Preview path** to see the path for a role. Ranking takes a few seconds. **Nothing changes until you start it.** The preview shows:
+
+- **A route** from today through the Foundations, Intermediate and Advanced milestones to the role, with the number of courses and hours in each.
+- **Each skill gap** as a bar (the filled part is your level, the tick mark is what the role needs) with the courses that close it, numbered in the order you take them. Each course shows its hours, provider, the levels it teaches and why it was chosen. "No course reaches level 4 yet" means the catalog cannot take you all the way; ask HR to review.
+- **I know this** on each course, to leave out a course you already know. Skipping never changes your skill levels; a quick check or your manager can confirm them.
+- **Your pace**: 2, 4 or 6 hours of learning a week, which sets the ready-by date. The pace is saved for Home and Roadmap too.
+- **Thumbs up / thumbs down** on each course. Your ratings help improve future recommendations; they never affect you personally.
+
+Select **Start this path** to make it your roadmap. If you already have a roadmap for a different role, SkillQuest shows how many courses it has and asks before replacing it; progress on courses that stay on the list is kept.
+
+![Path preview](images/03-recommendations.jpg)
 
 ### 3. Ask for a human review
 
-If the suggestions do not fit, or SkillQuest finds a gap no course covers, select **Ask HR to review** below the courses (the form opens by itself when SkillQuest suggests a review). You can add a note for the reviewer (up to 500 characters). Your manager sees the request, and your roadmap updates when they respond. Only one review can be open for a set of recommendations.
+If the suggestions do not fit, or SkillQuest finds a gap no course covers, select **Ask HR to review first** in the preview (the form opens by itself when SkillQuest suggests a review). You can add a note for the reviewer (up to 500 characters). Your manager sees the request. If they approve it, the path becomes your roadmap; if they replace the courses, their list becomes your roadmap. Only one review can be open for a set of recommendations.
 
-![Asking for a review](images/06-ask-for-review.jpg)
 
 ### 4. Follow your roadmap
 
-**Roadmap** starts with one bar showing how far you are through the Foundations, Intermediate and Advanced milestones, with your overall progress in the ring at the top. Below it, each milestone lists its courses along a line: finished ones are checked, the course to take next is raised as a card, and later milestones are dashed. Each course shows its length, provider and the skills it raises (select **Why this course** for the reason). Select **Start** when you begin a course and **Mark complete** when you finish. Finished milestones fold away; use the arrow to open them again. Completing a course raises the matching skills in your profile, so your next recommendations take your progress into account. A completed course cannot be set back to in progress. A short confirmation appears in the corner after each change, and earning a badge shows a celebration card.
+**Roadmap** shows the date you will be ready by at the top, then one bar showing how far you are through the Foundations, Intermediate and Advanced milestones, with your overall progress in the ring. Change your weekly pace under the bar and the date updates. Below it, each milestone lists its courses along a line: finished ones are checked, the course to take next is raised as a card, and later milestones are dashed. Each course shows its length, provider and the skills it raises (select **Why this course** for the reason). Select **Start** when you begin a course and **Mark complete** when you finish. Finished milestones fold away; use the arrow to open them again. A completed course cannot be set back to in progress. A short confirmation appears in the corner after each change, and earning a badge shows a celebration card.
+
+**After a course**, Home and Profile ask "Is this true for you now?" next to what the level the course teaches looks like in practice. **Yes** raises the skills it teaches on your profile (marked "From a course"), so your next recommendations take it into account. **Not yet** keeps your levels as they are.
 
 ![Roadmap](images/04-roadmap.jpg)
 
@@ -71,7 +84,20 @@ If the suggestions do not fit, or SkillQuest finds a gap no course covers, selec
 
 **Profile** starts with a summary: skills rated, how many of your target role's needs you meet, roadmap courses done and badges earned.
 
-**Skills** lists your skills by area. Each meter shows your level, with the level your target role needs in a lighter shade, and says where the level came from: your assessment, an import from the HR system, or a course you completed. Skills the role needs that you have not rated are listed too. Select **Edit skills** to change levels, then **Save skills**. Get new recommendations afterwards to update your roadmap.
+**Skills** lists your skills by area. Each meter shows your level, with the level your target role needs in a lighter shade, and a mark that says how the level is known:
+
+| Mark | Meaning |
+|---|---|
+| Self-rated, fairly sure | Your own answer, with how sure you were |
+| From your HR record | Imported from the HR system |
+| From a course | You finished a course and said yes to its level |
+| Checked | You passed the quick check at that level |
+| Confirmed by your manager | Your manager agreed with the level |
+| Waiting for your manager | You asked your manager to confirm it |
+
+Every level counts the same for your path; the marks only show how sure everyone can be. Self-rated skills offer a next step: **Quick check** (see below) or **Ask manager**. The **Ask your manager to confirm** card sends every self-rated skill at once. When your manager suggests a different level, a card lets you **Use** their level (it then counts as confirmed) or **Keep** yours. Changing a level later clears its confirmation or check.
+
+Select **Edit skills**, then **Change** next to a skill to pick a different sentence and say how sure you are, then **Save skills**. Skills the role needs that you have not rated are listed too. Get new recommendations afterwards to update your roadmap.
 
 **Achievements** shows every badge. Earned badges show the date; locked ones show how close you are, such as "Foundations: 1 of 2".
 
@@ -83,6 +109,17 @@ If the suggestions do not fit, or SkillQuest finds a gap no course covers, selec
 | Roadmap Complete | Complete your whole roadmap |
 
 ![Profile](images/10-profile.jpg)
+
+### 7. Quick check (optional)
+
+For SQL, Data Visualization, Excel, Statistics, Python and Stakeholder Communication, **Quick check** asks three questions, one at a time: one just below your level, one at it and one just above. It takes about two minutes.
+
+- If you answer the questions at and below your level, the level is marked **Checked**. If you also answer the one above, SkillQuest says you may want to raise it.
+- If not, nothing changes: your level stays as it is, and SkillQuest suggests the shortest course for that level. You decide what to do.
+
+A check never lowers your level, and only the outcome is kept, never your answers.
+
+![Quick check](images/14-quick-check.jpg)
 
 ## Managers and HR reviewers
 
@@ -99,6 +136,10 @@ Each request can be resolved once. If two reviewers act at the same time, the fi
 
 ![Manager review](images/07-manager-review.jpg)
 
+**Skill levels to confirm**, under the review requests, lists the self-rated levels your reports asked you to confirm, each with what that level looks like in practice. Select **Confirm** if it matches what you have seen in their work, or **Suggest another level** to pick a level with an optional note; the employee then accepts your level or keeps their own. If the employee changed the level after asking, you are asked to have them send it again.
+
+![Skill levels to confirm](images/15-confirm-levels.jpg)
+
 ## Administrators
 
 **Admin** opens with three numbers: recommendations made, the share ranked by AI, and the active prompt version. Below them:
@@ -114,7 +155,8 @@ Each request can be resolved once. If two reviewers act at the same time, the fi
 | Message | Meaning |
 |---|---|
 | "AI ranking was unavailable, so these courses are in rule-based order" | The AI service did not answer in time or is switched off. The list is ordered by the biggest, most important gaps first. Everything else works normally |
-| "No: needs a reviewer" under a skill gap | No course in the catalog teaches this skill to the level needed. Ask HR to review |
+| "No course reaches level 4 yet" or "No course covers this yet" under a skill gap | No course in the catalog teaches this skill to the level needed. Ask HR to review |
+| "Waiting for your manager" next to a skill | You asked your manager to confirm that level; it changes when they answer |
 | "These suggestions may not fully cover your gaps" | The courses close less than 40% of your gaps, or one gap has no course |
 | "No skill gaps for this role." | You already meet every requirement for the role |
 | "Complete the self-assessment first." | Rate your skills before asking for recommendations |
@@ -129,4 +171,6 @@ Each request can be resolved once. If two reviewers act at the same time, the fi
 | A button does nothing and an error shows a request ID | Try again. If it keeps happening, give the request ID to the administrator |
 | My roadmap is empty | Get recommendations for a target role first |
 | A page says "We could not load this" | Select **Try again**. If it keeps happening, give the reference number to the administrator |
-| My skills changed after completing a course | Expected: completing a course raises the skills it teaches |
+| My skill did not go up after completing a course | Answer the check-in on Home or Profile; **Yes** raises the skills the course teaches |
+| A confirmation or Checked mark disappeared | Changing a level clears its confirmation and check; ask again or take the check again |
+| My roadmap did not change after I got recommendations | Recommendations are a preview; select **Start this path** |

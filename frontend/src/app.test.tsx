@@ -499,7 +499,7 @@ describe("catalog and target role", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "I know this SQL Fundamentals" }));
     expect(screen.getByText(/22 hours · about 6 weeks/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "6 h / week" }));
+    await userEvent.click(screen.getByRole("button", { name: "6 h" }));
     expect(screen.getByText(/22 hours · about 4 weeks/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Start this path" }));
 

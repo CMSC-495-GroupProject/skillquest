@@ -5,6 +5,10 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 ## [Unreleased]
 
 ### Changed
+- Getting started is goal first: new employees choose the role they want, then rate only the skills it needs, one at a time. Each level is a can-do statement ("I join several tables and use GROUP BY, subqueries and CTEs on my own") instead of a bare number, and people say how sure they are.
+- Recommendations are a preview. Nothing changes until the employee starts the path, and courses they already know can be skipped. A reviewer approving a path the employee has not started makes it their roadmap.
+- Finishing a course asks whether the person now has the level it teaches before raising any skill.
+- The assessment keeps skills it does not ask about, such as levels imported from the HR system, and saving the same level keeps where it came from.
 - New interface across the whole app: a design system with light and dark themes, top navigation with a phone tab bar, and redesigned login, assessment, recommendations, roadmap, achievements, skills, review and admin screens.
 - Employees now land on a new home dashboard showing progress, the next course, skill gaps, recent activity and badges.
 - The self-assessment is step by step, one skill area at a time, with a review step.
@@ -17,6 +21,12 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 - The reviewer's course picker lists courses that teach the employee's gaps first.
 
 ### Added
+- Roles that fit you: every role ranked by the hours of courses needed and the skills already met, with filters for your career path and new directions, and up to three roles compared side by side.
+- Path preview: each gap with the courses that close it, a route across the milestones, a weekly pace (2, 4 or 6 hours) and a ready-by date, also shown on Home and Roadmap. Home notes when someone falls behind their pace.
+- Evidence behind every level on the profile: self-rated (with how sure), from a course, from the HR record, checked or confirmed by the manager.
+- Employees can ask their manager to confirm self-rated levels; managers confirm or suggest another level from the Review queue.
+- Optional quick check: three questions around a self-rated level for the six Data Analyst skills. A pass marks the level as checked; a miss never lowers it.
+- API: `POST /recommendations/{id}/start`, `PUT /employees/{id}/pace`, `GET /employees/{id}/role-matches`, check-ins, confirmations and quick checks. `GET /skills` returns each skill's level statements.
 - `GET /api/badges` badge catalog; roadmap items include `updated_at` and `completed_at`; profile skills include `category` and `source`; `/api/training` includes each course's description and skills.
 - Automated accessibility checks (axe) in the frontend tests.
 - Searchable course catalog with skill and level filters; the header search uses it.
