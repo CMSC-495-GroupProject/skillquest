@@ -7,7 +7,8 @@ import Login from "./pages/Login";
 import Recommendations from "./pages/Recommendations";
 import { ReviewDetail, ReviewQueue } from "./pages/Reviews";
 import Roadmap from "./pages/Roadmap";
-import { Assessment, ProfilePage } from "./pages/Skills";
+import Assessment from "./pages/Assessment";
+import { ProfilePage } from "./pages/Skills";
 import { PageSkeleton } from "./ui/components";
 import { AppShell, NotFound, RequireRole } from "./ui/Shell";
 

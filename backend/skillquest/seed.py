@@ -5,6 +5,7 @@ import sqlite3
 from werkzeug.security import generate_password_hash
 
 from skillquest.db import transaction
+from skillquest.seed_levels import LEVEL_STATEMENTS
 
 SEED = 495
 DEMO_PASSWORD = "SkillQuest495!"  # local demo accounts only; documented in README
@@ -127,13 +128,15 @@ def run(conn: sqlite3.Connection, employees: int = 500, load_users: int = 0) -> 
     with transaction(conn):
         for table in ("ranking_cache", "audit_log", "feedback_events", "escalations", "employee_badges",
                       "roadmap_items", "recommendation_items", "recommendations", "employee_skills", "employees",
-                      "training_skills", "training_items", "role_requirements", "roles", "skills", "badges",
-                      "prompt_versions", "login_failures"):
+                      "training_skills", "training_items", "role_requirements", "roles", "skill_levels", "skills",
+                      "badges", "prompt_versions", "login_failures"):
             conn.execute(f"DELETE FROM {table}")  # noqa: S608
         skill_id = {}
         for i, (name, category) in enumerate(SKILLS, start=1):
             conn.execute("INSERT INTO skills (id, name, category) VALUES (?, ?, ?)", (i, name, category))
             skill_id[name] = i
+            conn.executemany("INSERT INTO skill_levels (skill_id, level, statement) VALUES (?, ?, ?)",
+                             [(i, n, text) for n, text in enumerate(LEVEL_STATEMENTS[name], start=1)])
 
         role_ids = _roles(conn, rnd, skill_id)
         _courses(conn, skill_id)

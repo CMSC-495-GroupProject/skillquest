@@ -476,13 +476,9 @@ button { font: inherit; color: inherit; }
 .badge-card .ui-card__foot { margin-top: 0; }
 
 /* ---------- skills ---------- */
-.skill-rate { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px 0; flex-wrap: wrap; }
 .skill-rate__name { font-size: 15px; font-weight: 500; }
 .skill-view { display: grid; grid-template-columns: minmax(0, 1fr) 110px 104px; align-items: center; gap: 16px; padding: 8px 0; font-size: 14px; }
 .skill-view .ui-chip { justify-self: end; }
-.assess-steps { display: flex; gap: 6px; flex-wrap: wrap; }
-.assess-step { border: 1px solid var(--sq-border); background: transparent; border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--sq-text-2); cursor: pointer; }
-.assess-step.is-current { background: var(--sq-ink); border-color: var(--sq-ink); color: var(--sq-on-ink); }
 
 /* ---------- recommendations ---------- */
 /* target role picker: path tiles, then a ladder of levels joined left to right, then how you compare */
@@ -676,8 +672,48 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-si
 .badge-row { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; }
 .badge-row__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .badge-row__name { font-size: 14px; font-weight: 500; }
-.level-guide { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.level-guide li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--sq-fill); font-size: 12px; color: var(--sq-text-2); }
-.level-guide strong { font-size: 13px; color: var(--sq-ink); font-weight: 600; }
-@media (max-width: 760px) { .level-guide { grid-template-columns: 1fr 1fr; } }
 .pick-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+
+/* ---------- rating with can-do statements ---------- */
+.cando { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cando__opt { display: flex; gap: 14px; align-items: flex-start; padding: 13px 16px; border: 1px solid var(--sq-border);
+  border-radius: 16px; background: var(--sq-bg); cursor: pointer; transition: border-color var(--sq-fast), background var(--sq-fast); }
+.cando__opt:hover { border-color: var(--sq-border-strong); }
+.cando__opt.is-on { border-color: var(--sq-ink); box-shadow: inset 0 0 0 1px var(--sq-ink); background: var(--sq-fill); }
+.cando__opt input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--sq-ink); flex: none; }
+.cando__opt input:focus-visible { outline: 2px solid var(--sq-focus); outline-offset: 2px; }
+.cando__text { display: flex; flex-direction: column; gap: 3px; font-size: 15px; line-height: 1.4; }
+.cando__lvl { font-size: 12px; font-weight: 600; color: var(--sq-text-2); }
+.ui-toggle { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 999px; background: var(--sq-fill-2); align-self: flex-start; }
+.ui-toggle button { font: inherit; font-size: 13px; font-weight: 600; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--sq-text-2); cursor: pointer; transition: background var(--sq-fast), color var(--sq-fast); }
+.ui-toggle button:hover { color: var(--sq-ink); }
+.ui-toggle button[aria-pressed="true"] { background: var(--sq-bg); color: var(--sq-ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+.skill-edit { display: flex; flex-direction: column; gap: 12px; padding: 10px 0; }
+.skill-edit__row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.skill-edit__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.skill-edit__picker { display: flex; flex-direction: column; gap: 14px; padding-bottom: 6px; }
+
+/* ---------- goal-first onboarding ---------- */
+.onboard-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.onboard-steps li { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--sq-text-2);
+  padding: 5px 12px 5px 5px; border-radius: 999px; background: var(--sq-fill); }
+.onboard-steps li > span { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px;
+  background: var(--sq-bg); border: 1px solid var(--sq-border-strong); }
+.onboard-steps li.is-on { background: var(--sq-ink); color: var(--sq-on-ink); }
+.onboard-steps li.is-on > span { background: var(--sq-on-ink); color: var(--sq-ink); border-color: var(--sq-on-ink); }
+.onboard-steps li.is-done > span { background: var(--sq-ink); border-color: var(--sq-ink); color: var(--sq-on-ink); }
+.onboard { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 760px) { .onboard { grid-template-columns: 1fr; } }
+.onboard-rail { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.onboard-rail button { font: inherit; width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  border: 0; background: transparent; padding: 10px 14px; border-radius: 14px; font-size: 14px; color: var(--sq-ink); cursor: pointer; text-align: left; }
+.onboard-rail button:hover { background: var(--sq-fill); }
+.onboard-rail button.is-on { background: var(--sq-fill-2); font-weight: 600; }
+.onboard-rail__st { font-size: 12.5px; font-weight: 500; color: var(--sq-text-2); white-space: nowrap; }
+.onboard-rail__st.is-set { color: var(--sq-success); }
+.onboard-rail__foot { padding: 12px 14px; }
+.onboard__skill { margin: 2px 0 0; font-size: 24px; font-weight: 650; letter-spacing: -0.5px; }
+.onboard-sum li { display: grid; grid-template-columns: minmax(0, 1fr) 120px 130px; gap: 16px; align-items: center; padding: 11px 0; }
+.onboard-sum__name { font-weight: 600; font-size: 14px; }
+@media (max-width: 600px) { .onboard-sum li { grid-template-columns: 1fr auto; } .onboard-sum li > :last-child { grid-column: 1 / -1; } }

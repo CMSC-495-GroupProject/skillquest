@@ -21,6 +21,8 @@ export interface Skill {
   id: number;
   name: string;
   category: string;
+  /** Can-do statements for levels 1 to 5. */
+  levels: string[];
 }
 
 export interface RoleSummary {
@@ -31,6 +33,7 @@ export interface RoleSummary {
 }
 
 export type SkillSource = "self" | "assessment" | "import" | "training";
+export type Confidence = "guess" | "fair" | "sure";
 
 export interface ProfileSkill {
   skill_id: number;
@@ -38,6 +41,7 @@ export interface ProfileSkill {
   category: string;
   proficiency: number;
   source: SkillSource;
+  confidence: Confidence | null;
 }
 
 export interface Profile {

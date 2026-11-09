@@ -1,26 +1,19 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { Badge, BadgeInfo, Profile, Roadmap, RoleRequirements, RoleSummary, Skill, SkillSource } from "../api/types";
+import type { Badge, BadgeInfo, Confidence, Profile, Roadmap, RoleRequirements, RoleSummary, Skill } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { toApiError, useDraft, useLoad } from "../hooks";
 import {
   BadgeEmblem, Button, ButtonLink, Card, CardHeader, Chip, EmptyState, ErrorNotice, ErrorState, LEVEL_NAMES, LevelMeter,
-  LevelPicker, MeterLegend, Page, PageHeader, PageSkeleton, ProgressBar, Stats,
+  MeterLegend, Page, PageHeader, PageSkeleton, ProgressBar, Stats,
 } from "../ui/components";
-import { IconArrowLeft, IconArrowRight, IconEdit, IconLayers } from "../ui/icons";
+import { IconEdit, IconLayers } from "../ui/icons";
+import { CanDoPicker, ConfidencePicker, sourceLabel, statementFor } from "../ui/rating";
 import { useToast } from "../ui/toast";
 import { badgeProgress, shortDate } from "./shared";
 
 type Levels = Record<number, number>;
-
-const LEVEL_GUIDE = [
-  [1, "Beginner", "Know the basics; need guidance"],
-  [2, "Basic", "Do simple tasks with some help"],
-  [3, "Intermediate", "Work on your own"],
-  [4, "Advanced", "Handle complex work and help others"],
-  [5, "Expert", "The go-to person others ask"],
-] as const;
+interface EditDraft { levels: Levels; sure: Record<number, Confidence> }
 
 function byCategory(skills: Skill[]): [string, Skill[]][] {
   const groups = new Map<string, Skill[]>();
@@ -28,131 +21,49 @@ function byCategory(skills: Skill[]): [string, Skill[]][] {
   return [...groups.entries()];
 }
 
-function toAnswers(levels: Levels) {
+/** Rated skills only; a confidence is sent just for skills whose answer was touched, so the rest keep theirs. */
+function toAnswers({ levels, sure }: EditDraft) {
   return Object.entries(levels)
     .filter(([, n]) => n > 0)
-    .map(([id, n]) => ({ skill_id: Number(id), proficiency: n }));
+    .map(([id, n]) => ({ skill_id: Number(id), proficiency: n, ...(sure[Number(id)] ? { confidence: sure[Number(id)] } : {}) }));
 }
 
-function RateRows({ skills, levels, setLevels }: { skills: Skill[]; levels: Levels; setLevels: (l: Levels) => void }) {
+/** Edit mode: each skill shows its level in words; Change opens the can-do statements for that skill. */
+function EditRows({ skills, draft, setDraft }: { skills: Skill[]; draft: EditDraft; setDraft: (d: EditDraft) => void }) {
+  const [open, setOpen] = useState<number | null>(null);
   return (
     <ul className="ui-list">
-      {skills.map((s) => (
-        <li key={s.id} className="skill-rate">
-          <div>
-            <span className="skill-rate__name">{s.name}</span>
-            <span className="ui-card__meta"> {LEVEL_NAMES[levels[s.id] ?? 0]}</span>
-          </div>
-          <LevelPicker name={`skill-${s.id}`} label={s.name} value={levels[s.id] ?? 0}
-            onChange={(n) => setLevels({ ...levels, [s.id]: n })} />
-        </li>
-      ))}
+      {skills.map((s) => {
+        const level = draft.levels[s.id] ?? 0;
+        const isOpen = open === s.id;
+        return (
+          <li key={s.id} className="skill-edit">
+            <div className="skill-edit__row">
+              <div className="skill-edit__text">
+                <span className="skill-rate__name">{s.name}</span>
+                <span className="ui-card__meta">{level ? `${LEVEL_NAMES[level]}: ${statementFor(s, level)}` : "Not rated"}</span>
+              </div>
+              <Button size="sm" variant="ghost" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.id)}
+                aria-label={`${isOpen ? "Done with" : level ? "Change" : "Rate"} ${s.name}`}>
+                {isOpen ? "Done" : level ? "Change" : "Rate"}
+              </Button>
+            </div>
+            {isOpen ? (
+              <div className="skill-edit__picker">
+                <CanDoPicker name={`edit-${s.id}`} skill={s} value={level}
+                  onChange={(n) => setDraft({ levels: { ...draft.levels, [s.id]: n }, sure: { ...draft.sure, [s.id]: draft.sure[s.id] ?? "fair" } })} />
+                {level ? (
+                  <ConfidencePicker value={draft.sure[s.id] ?? "fair"}
+                    onChange={(c) => setDraft({ ...draft, sure: { ...draft.sure, [s.id]: c } })} />
+                ) : null}
+              </div>
+            ) : null}
+          </li>
+        );
+      })}
     </ul>
   );
 }
-
-/** First-time self-assessment, one skill area per step. Becomes the starting profile. */
-export function Assessment() {
-  const { me, refresh } = useAuth();
-  const navigate = useNavigate();
-  const toast = useToast();
-  const skills = useLoad(() => api.get<{ skills: Skill[] }>("/skills"), []);
-  const [levels, setLevels, clearDraft] = useDraft<Levels>("assessment", {});
-  const [step, setStep, clearStep] = useDraft<number>("assessment-step", 0);
-  const [error, setError] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  if (skills.loading && !skills.data) return <PageSkeleton />;
-  if (!skills.data) return <Page><PageHeader title="Skills self-assessment" /><ErrorState error={skills.error} onRetry={skills.reload} /></Page>;
-
-  const groups = byCategory(skills.data.skills);
-  const total = groups.length + 1; // last step reviews the answers
-  const at = Math.min(step, groups.length);
-  const answers = toAnswers(levels);
-  const go = (n: number) => { setStep(n); window.scrollTo?.({ top: 0 }); };
-
-  async function submit() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.post(`/employees/${me!.employee_id}/assessment`, { answers });
-      clearDraft();
-      clearStep();
-      await refresh();
-      toast("Assessment saved");
-      navigate("/recommendations");
-    } catch (err) {
-      setError(toApiError(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const reviewing = at === groups.length;
-  const group = groups[at];
-  return (
-    <Page>
-      <PageHeader eyebrow={`Step ${at + 1} of ${total}`} title="Skills self-assessment"
-        lede="Rate each skill you have from 1 (beginner) to 5 (expert). Leave the rest as None. You can change this any time." />
-      <ul className="level-guide" aria-label="What the levels mean">
-        {LEVEL_GUIDE.map(([n, name, text]) => (
-          <li key={n}><strong>{n} {name}</strong><span>{text}</span></li>
-        ))}
-      </ul>
-      <nav className="assess-steps" aria-label="Assessment steps">
-        {groups.map(([cat], i) => (
-          <button key={cat} type="button" className={i === at ? "assess-step is-current" : "assess-step"}
-            aria-current={i === at ? "step" : undefined} onClick={() => go(i)}>
-            {cat}
-          </button>
-        ))}
-        <button type="button" className={reviewing ? "assess-step is-current" : "assess-step"}
-          aria-current={reviewing ? "step" : undefined} onClick={() => go(groups.length)}>Review</button>
-      </nav>
-
-      <ErrorNotice error={error} />
-
-      {group && !reviewing ? (
-        <Card>
-          <CardHeader title={group[0]} meta={`${group[1].filter((s) => (levels[s.id] ?? 0) > 0).length} of ${group[1].length} rated`} />
-          <RateRows skills={group[1]} levels={levels} setLevels={setLevels} />
-        </Card>
-      ) : (
-        <Card>
-          <CardHeader title="Review your answers" meta={`${answers.length} skills rated`} />
-          {answers.length ? (
-            <ul className="ui-list">
-              {skills.data.skills.filter((s) => (levels[s.id] ?? 0) > 0).map((s) => (
-                <li key={s.id} className="skill-view">
-                  <span>{s.name}</span>
-                  <LevelMeter have={levels[s.id]!} label={s.name} />
-                  <span className="ui-card__meta">{LEVEL_NAMES[levels[s.id]!]}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState title="Nothing rated yet">Go back and rate at least one skill you have.</EmptyState>
-          )}
-        </Card>
-      )}
-
-      <div className="ui-spread">
-        <Button variant="secondary" disabled={at === 0} onClick={() => go(at - 1)}><IconArrowLeft />Back</Button>
-        {reviewing ? (
-          <Button busy={busy} disabled={!answers.length} onClick={() => void submit()}>
-            {busy ? "Saving..." : "Save my assessment"}
-          </Button>
-        ) : (
-          <Button onClick={() => go(at + 1)}>{at === groups.length - 1 ? "Review answers" : "Next"}<IconArrowRight /></Button>
-        )}
-      </div>
-    </Page>
-  );
-}
-
-const SOURCE_TEXT: Record<SkillSource, string> = {
-  self: "Self-rated", assessment: "Assessment", import: "Imported", training: "From a course",
-};
 
 /** Skills, what the target role needs, and badges in one place. Edit mode changes skill levels. */
 export function ProfilePage() {
@@ -173,7 +84,7 @@ export function ProfilePage() {
     return { skills: skills.skills, profile, mine: mine.badges, catalog: catalog.badges, roadmap, reqs,
       role: roles.roles.find((r) => r.id === target) ?? null };
   }, [id]);
-  const [draft, setDraft, clearDraft] = useDraft<Levels | null>("profile-skills", null);
+  const [draft, setDraft, clearDraft] = useDraft<EditDraft | null>("profile-skills-v2", null);
   const [editing, setEditing] = useState(draft !== null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -189,7 +100,7 @@ export function ProfilePage() {
   const have = new Map(profile.skills.map((s) => [s.skill_id, s]));
   const need = new Map((reqs?.required_skills ?? []).map((r) => [r.skill_id, r.min_proficiency]));
   const stored: Levels = Object.fromEntries(profile.skills.map((s) => [s.skill_id, s.proficiency]));
-  const current = draft ?? stored;
+  const current: EditDraft = draft ?? { levels: stored, sure: {} };
   const earned = new Map(mine.map((b) => [b.badge_id, b]));
   const done = (roadmap?.items ?? []).filter((i) => i.status === "completed").length;
   const met = [...need.entries()].filter(([sid, lvl]) => (have.get(sid)?.proficiency ?? 0) >= lvl).length;
@@ -256,7 +167,7 @@ export function ProfilePage() {
                   <section key={cat} className="profile-area">
                     <h3 className="ui-label-strong">{cat}</h3>
                     {editing ? (
-                      <RateRows skills={shown} levels={current} setLevels={(l) => setDraft(l)} />
+                      <EditRows skills={shown} draft={current} setDraft={(d) => setDraft(d)} />
                     ) : (
                       <ul className="ui-list">
                         {shown.map((s) => {
@@ -267,7 +178,7 @@ export function ProfilePage() {
                               <span>{s.name}{req ? <span className="ui-card__meta"> · needs {req}</span> : null}</span>
                               <LevelMeter have={p?.proficiency ?? 0} need={req} label={s.name} />
                               <span className="ui-card__meta skill-view__src">
-                                {p ? (p.source === "training" ? <Chip tone="success">From a course</Chip> : SOURCE_TEXT[p.source]) : "Not rated"}
+                                {p ? (p.source === "training" ? <Chip tone="success">From a course</Chip> : sourceLabel(p)) : "Not rated"}
                               </span>
                             </li>
                           );

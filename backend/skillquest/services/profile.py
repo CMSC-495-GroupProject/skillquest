@@ -23,14 +23,14 @@ class ProfileService:
     def update_skills(self, employee_id: int, skills: list[SkillRating]) -> dict:
         self._validate(skills, "skills")
         with transaction(self.conn):
-            self.employees.replace_skills(employee_id, skills, "self")
+            self.employees.save_skills(employee_id, skills, "self", remove_missing=True)
         return self.get_profile(employee_id)
 
     def record_assessment(self, employee_id: int, answers: list[SkillRating]) -> dict:
-        """The self-assessment becomes the starting profile."""
+        """Saves the rated skills (level 0 means not yet) and keeps every other skill, such as imported ones."""
         self._validate(answers, "answers")
         with transaction(self.conn):
-            self.employees.replace_skills(employee_id, answers, "assessment")
+            self.employees.save_skills(employee_id, answers, "assessment", remove_missing=False)
             self.employees.mark_assessed(employee_id)
         return self.get_profile(employee_id)
 

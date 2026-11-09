@@ -466,9 +466,11 @@ paths:
       operationId: submitAssessment
       summary: Submit the self-assessment
       description: >-
-        Records the self-assessment answers as the employee's starting skill profile and sets
-        assessed_at. Only the employee may call it for themselves. Their manager gets 403;
-        anyone else gets 404. A skill_id listed twice returns 409; an unknown skill_id returns 400.
+        Saves the rated skills (usually the ones the career goal needs) and sets assessed_at.
+        Skills that are not listed are kept, so levels imported from the HR system survive.
+        Proficiency 0 means "not yet" and removes that skill. Only the employee may call it for
+        themselves. Their manager gets 403; anyone else gets 404. A skill_id listed twice returns
+        409; an unknown skill_id returns 400.
       parameters:
         - $ref: '#/components/parameters/EmployeeId'
       requestBody:
@@ -480,9 +482,10 @@ paths:
             example:
               answers:
                 - skill_id: 5
-                  proficiency: 1
+                  proficiency: 3
+                  confidence: fair
                 - skill_id: 6
-                  proficiency: 2
+                  proficiency: 0
       responses:
         '200':
           description: The updated profile.
@@ -1695,7 +1698,7 @@ components:
           description: When the self-assessment was submitted, or null if it has not been.
     Skill:
       type: object
-      required: [id, name, category]
+      required: [id, name, category, levels]
       properties:
         id:
           type: integer
@@ -1704,6 +1707,14 @@ components:
           type: string
         category:
           type: string
+        levels:
+          type: array
+          minItems: 5
+          maxItems: 5
+          description: What levels 1 to 5 look like in practice, as first-person can-do statements.
+          items:
+            type: string
+            maxLength: 200
     SkillList:
       type: object
       required: [skills]
@@ -1812,14 +1823,16 @@ components:
             $ref: '#/components/schemas/TrainingCourse'
     ProfileSkill:
       type: object
-      required: [skill_id, name, category, proficiency, source]
+      required: [skill_id, name, category, proficiency, source, confidence]
       properties:
         category:
           type: string
         source:
           type: string
           enum: [self, assessment, import, training]
-          description: Where the current level came from.
+          description: Where the current level came from. Re-saving the same level keeps its source.
+        confidence:
+          $ref: '#/components/schemas/Confidence'
         skill_id:
           type: integer
           minimum: 1
@@ -1851,6 +1864,10 @@ components:
           description: Current skills, ordered by skill name.
           items:
             $ref: '#/components/schemas/ProfileSkill'
+    Confidence:
+      type: [string, 'null']
+      enum: [guess, fair, sure, null]
+      description: How sure the employee is about a self-rating. Never used for ranking.
     SkillRatingInput:
       type: object
       additionalProperties: false
@@ -1862,6 +1879,24 @@ components:
           description: Must exist in the skill catalog and appear only once in the list.
         proficiency:
           $ref: '#/components/schemas/Proficiency'
+        confidence:
+          $ref: '#/components/schemas/Confidence'
+    AssessmentAnswer:
+      type: object
+      additionalProperties: false
+      required: [skill_id, proficiency]
+      properties:
+        skill_id:
+          type: integer
+          minimum: 1
+          description: Must exist in the skill catalog and appear only once in the list.
+        proficiency:
+          type: integer
+          minimum: 0
+          maximum: 5
+          description: 1 to 5, or 0 for not yet (removes the skill).
+        confidence:
+          $ref: '#/components/schemas/Confidence'
     SkillsUpdateRequest:
       type: object
       additionalProperties: false
@@ -1883,7 +1918,7 @@ components:
           minItems: 1
           maxItems: 30
           items:
-            $ref: '#/components/schemas/SkillRatingInput'
+            $ref: '#/components/schemas/AssessmentAnswer'
     CareerGoalRequest:
       type: object
       additionalProperties: false

@@ -17,7 +17,12 @@ class SkillRepository(Repository[sqlite3.Row]):
         return {r["id"]: r["name"] for r in self.conn.execute("SELECT id, name FROM skills")}
 
     def all(self) -> list[dict]:
-        return [dict(r) for r in self.conn.execute("SELECT id, name, category FROM skills ORDER BY category, name")]
+        """Each skill with its five can-do statements, level 1 first."""
+        levels: dict[int, list[str]] = {}
+        for r in self.conn.execute("SELECT skill_id, statement FROM skill_levels ORDER BY skill_id, level"):
+            levels.setdefault(r["skill_id"], []).append(r["statement"])
+        rows = self.conn.execute("SELECT id, name, category FROM skills ORDER BY category, name")
+        return [{**dict(r), "levels": levels.get(r["id"], [])} for r in rows]
 
 
 class RoleRepository(Repository[sqlite3.Row]):
