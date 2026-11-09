@@ -106,6 +106,7 @@ class Roadmap:
     items: tuple[RoadmapItem, ...]
     source: Source | None = None
     recommendation_id: str | None = None
+    started_at: str | None = None
 
 
 @dataclass(frozen=True)

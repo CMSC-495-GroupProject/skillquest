@@ -5,11 +5,14 @@ import type { Badge, BadgeInfo, Profile, Roadmap, RoleRequirements, RoleSummary,
 import { useAuth } from "../auth/AuthContext";
 import { useLoad } from "../hooks";
 import {
-  BadgeEmblem, Button, ButtonLink, Card, CardHeader, EmptyState, ErrorNotice, ErrorState, LevelMeter, Page, PageHeader,
+  BadgeEmblem, Button, ButtonLink, Card, CardHeader, EmptyState, ErrorNotice, ErrorState, LevelMeter, Notice, Page, PageHeader,
   PageSkeleton, ProgressBar, ProgressRing, StatusDot, Tabs,
 } from "../ui/components";
 import { IconAward, IconChevronRight, IconClock, IconCompass, IconFlag } from "../ui/icons";
-import { areaIcon, areaOf, badgeProgress, firstName, greeting, MILESTONES, shortDate, STATUS_TEXT, useProgress } from "./shared";
+import {
+  areaIcon, areaOf, badgeProgress, dateLabel, firstName, greeting, hoursBehind, MILESTONES, readyDate, shortDate, STATUS_TEXT,
+  useProgress,
+} from "./shared";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
@@ -72,6 +75,9 @@ export default function Home() {
   const levels = new Map((profile?.skills ?? []).map((s) => [s.skill_id, s.proficiency]));
   const done = items.filter((i) => i.status === "completed").length;
   const hoursLeft = items.filter((i) => i.status !== "completed").reduce((t, i) => t + (byId.get(i.training_id)?.hours ?? 0), 0);
+  const hoursDone = items.filter((i) => i.status === "completed").reduce((t, i) => t + (byId.get(i.training_id)?.hours ?? 0), 0);
+  const pace = profile?.pace_hours ?? 4;
+  const behind = hoursLeft ? hoursBehind(roadmap.started_at, hoursDone, pace) : 0;
   const next = items.find((i) => i.status === "in_progress") ?? items.find((i) => i.status === "not_started");
   const nextCourse = next ? byId.get(next.training_id) : undefined;
   const NextIcon = areaIcon(nextCourse ? areaOf(nextCourse, categories) : "");
@@ -110,11 +116,16 @@ export default function Home() {
       } actions={
         <div className="ui-row dash-chips">
           {hoursLeft ? <span className="dash-chip"><IconClock size={14} />{hoursLeft} h to go</span> : null}
+          {hoursLeft ? <span className="dash-chip"><IconFlag size={14} />Ready by {dateLabel(readyDate(hoursLeft, pace))}</span> : null}
           <span className="dash-chip"><IconAward size={14} />{badges.length} of {catalog.length} badges</span>
         </div>
       } />
 
       <ErrorNotice error={progress.error} />
+      {behind ? (
+        <Notice>You are about {behind} hours behind your pace of {pace} hours a week. Pick up where you left off, or
+          {" "}<Link to="/roadmap">change your pace</Link>.</Notice>
+      ) : null}
 
       {/* the top of the page is one card: what to do next, and how far along you are */}
       <Card className="dash-hero" label="Up next">

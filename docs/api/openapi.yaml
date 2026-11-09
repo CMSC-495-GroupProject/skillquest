@@ -519,6 +519,49 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /employees/{employee_id}/pace:
+    put:
+      tags: [Employees]
+      operationId: setPace
+      summary: Set the weekly learning pace
+      description: >-
+        Hours of learning a week (2, 4 or 6), used to turn the hours left on a path into a
+        ready-by date. Only the employee may call it for themselves. Their manager gets 403;
+        anyone else gets 404.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaceRequest'
+            example:
+              hours_per_week: 6
+      responses:
+        '200':
+          description: The updated profile.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /employees/{employee_id}/career-goal:
     put:
       tags: [Employees]
@@ -731,11 +774,11 @@ paths:
       description: >-
         Analyses the employee's skill gaps for the target role and returns ranked courses. The
         model ranks the courses when it is available; otherwise rule-based ranking is used.
-        The result becomes the employee's active roadmap and the target role becomes their
-        career goal. Any signed-in user may call it, but only for themselves: an employee_id
-        other than the caller's returns 404 with field employee_id. An unknown target_role_id
-        returns 404 with field target_role_id. An employee with no skills on file (no
-        self-assessment yet) gets 409.
+        The result is a preview: the roadmap and career goal change only when the employee
+        starts it with POST /recommendations/{recommendation_id}/start. Any signed-in user may
+        call it, but only for themselves: an employee_id other than the caller's returns 404
+        with field employee_id. An unknown target_role_id returns 404 with field target_role_id.
+        An employee who has not completed the self-assessment gets 409.
       requestBody:
         required: true
         content:
@@ -843,6 +886,52 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /recommendations/{recommendation_id}/start:
+    post:
+      tags: [Recommendations]
+      operationId: startPath
+      summary: Start a previewed learning path
+      description: >-
+        Makes the set the employee's roadmap and its role their career goal. Courses in
+        skipped_training_ids (ones the employee already knows) are left off the roadmap; skipping
+        never changes a skill level. Progress on courses already on the roadmap is kept. Starting
+        again replaces the skipped list. Only the employee the set belongs to may call it;
+        anyone else gets 404. Skipping a course that is not in the set, or every course, returns
+        400 with field skipped_training_ids. A set with no courses returns 409.
+      parameters:
+        - $ref: '#/components/parameters/RecommendationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartPathRequest'
+            example:
+              skipped_training_ids: [2]
+      responses:
+        '200':
+          description: The new roadmap.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Roadmap'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /recommendations/{recommendation_id}/feedback:
     post:
       tags: [Recommendations]
@@ -1842,7 +1931,7 @@ components:
           $ref: '#/components/schemas/Proficiency'
     Profile:
       type: object
-      required: [id, name, career_goal_role_id, assessed_at, skills]
+      required: [id, name, career_goal_role_id, assessed_at, pace_hours, skills]
       properties:
         id:
           type: integer
@@ -1859,6 +1948,10 @@ components:
           type: [string, 'null']
           format: date-time
           description: When the self-assessment was submitted, or null if it has not been.
+        pace_hours:
+          type: integer
+          enum: [2, 4, 6]
+          description: Hours of learning a week.
         skills:
           type: array
           description: Current skills, ordered by skill name.
@@ -1989,11 +2082,21 @@ components:
         Ranked courses that close the employee's skill gaps for a target role. `source` is
         `model`, `rule_based` or `reviewer`. `model_version` and `confidence` are null when
         source is not `model`.
-      required: [recommendation_id, source, model_version, confidence, escalation_suggested, message, gaps, recommendations]
+      required: [recommendation_id, started_at, skipped_training_ids, source, model_version, confidence,
+                 escalation_suggested, message, gaps, recommendations]
       properties:
         recommendation_id:
           type: string
           format: uuid
+        started_at:
+          type: [string, 'null']
+          format: date-time
+          description: Null while the set is only a preview.
+        skipped_training_ids:
+          type: array
+          items:
+            type: integer
+          description: Courses the employee said they already know when starting the path.
         source:
           $ref: '#/components/schemas/Source'
         model_version:
@@ -2075,6 +2178,10 @@ components:
         recommendation_id:
           type: [string, 'null']
           format: uuid
+        started_at:
+          type: [string, 'null']
+          format: date-time
+          description: When the employee started this path, used for pace reminders.
         updated_by_reviewer:
           type: boolean
           description: True when source is reviewer.
@@ -2082,6 +2189,25 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RoadmapItem'
+    StartPathRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        skipped_training_ids:
+          type: array
+          maxItems: 10
+          items:
+            type: integer
+            minimum: 1
+          description: Courses on the path the employee already knows.
+    PaceRequest:
+      type: object
+      additionalProperties: false
+      required: [hours_per_week]
+      properties:
+        hours_per_week:
+          type: integer
+          enum: [2, 4, 6]
     ProgressRequest:
       type: object
       additionalProperties: false

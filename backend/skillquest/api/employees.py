@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify
 
-from skillquest.api.schemas import AssessmentBody, CareerGoalBody, ProgressBody, SkillsBody
+from skillquest.api.schemas import AssessmentBody, CareerGoalBody, PaceBody, ProgressBody, SkillsBody
 from skillquest.auth import ensure_can_read, ensure_is_self, login_required
 from skillquest.db import get_db
 from skillquest.errors import parse_json
@@ -44,6 +44,14 @@ def put_career_goal(employee_id: int):
     ensure_is_self(_employee(employee_id))
     body = parse_json(CareerGoalBody)
     return jsonify(ProfileService(get_db()).set_career_goal(employee_id, body.role_id))
+
+
+@bp.put("/employees/<int:employee_id>/pace")
+@login_required()
+def put_pace(employee_id: int):
+    ensure_is_self(_employee(employee_id))
+    body = parse_json(PaceBody)
+    return jsonify(ProfileService(get_db()).set_pace(employee_id, body.hours_per_week))
 
 
 @bp.get("/employees/<int:employee_id>/roadmap")

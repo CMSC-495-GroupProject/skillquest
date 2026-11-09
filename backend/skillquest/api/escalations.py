@@ -1,12 +1,12 @@
 from flask import Blueprint, jsonify, request
 
+from skillquest.api.recommendations import saved_json
 from skillquest.api.schemas import EscalateBody, ResolveBody
 from skillquest.auth import current_user, login_required
 from skillquest.db import get_db
 from skillquest.errors import ValidationError, parse_json
-from skillquest.repositories.catalog import SkillRepository
+from skillquest.repositories.recommendations import RecommendationRepository
 from skillquest.services.escalation import EscalationService
-from skillquest.services.recommendations import to_json
 
 bp = Blueprint("escalations", __name__)
 
@@ -41,7 +41,7 @@ def list_escalations():
 def get_escalation(escalation_id: int):
     conn = get_db()
     data = EscalationService(conn).detail(current_user(), escalation_id)
-    data["recommendation"] = to_json(data["recommendation"], SkillRepository(conn).names())
+    data["recommendation"] = saved_json(conn, RecommendationRepository(conn).row(data["recommendation_id"]))
     return jsonify(data)
 
 

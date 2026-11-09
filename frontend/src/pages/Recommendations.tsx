@@ -1,27 +1,15 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { EscalationReason, Profile, RecommendationSet, Roadmap, RoleRequirements, RoleSummary, TrainingSummary } from "../api/types";
+import type { Profile, RecommendationSet, Roadmap, RoleRequirements, RoleSummary, TrainingSummary } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { toApiError, useDraft, useLoad } from "../hooks";
-import {
-  Button, ButtonLink, Card, CardHeader, Chip, ConfirmDialog, ErrorNotice, LevelMeter, Notice, Page, PageHeader, ProgressBar,
-  Skeleton, TextArea,
-} from "../ui/components";
-import { IconArrowRight, IconCheck, IconThumbDown, IconThumbUp } from "../ui/icons";
+import { toApiError, useLoad } from "../hooks";
+import { Button, Card, Chip, ErrorNotice, LevelMeter, Page, PageHeader, ProgressBar, Skeleton } from "../ui/components";
+import { IconArrowRight } from "../ui/icons";
 import { RolePicker } from "../ui/RolePicker";
-import { useToast } from "../ui/toast";
+import PathPreview from "./PathPreview";
 
-export function SourceNote({ source }: { source: RecommendationSet["source"] }) {
-  if (source === "rule_based")
-    return (
-      <Notice kind="warning">
-        AI ranking was unavailable, so these courses are in rule-based order: the biggest, most important gaps first.
-      </Notice>
-    );
-  if (source === "reviewer") return <Notice>Your reviewer chose these courses.</Notice>;
-  return null;
-}
+export { SourceNote } from "./PathPreview";
 
 /** Each gap as a bar: filled to the current level, a tick at the level the role needs. */
 export function GapChart({ rec }: { rec: RecommendationSet }) {
@@ -42,75 +30,6 @@ export function GapChart({ rec }: { rec: RecommendationSet }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function Feedback({ recId, trainingId }: { recId: string; trainingId: number }) {
-  const [sent, setSent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  async function send(event: "helpful" | "not_helpful") {
-    setBusy(true);
-    try {
-      await api.post(`/recommendations/${recId}/feedback`, { training_id: trainingId, event });
-      setSent(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-  if (sent) return <span className="ui-card__meta ui-row"><IconCheck size={13} />Thanks for the feedback</span>;
-  return (
-    <span className="ui-row" style={{ gap: 4 }}>
-      <span className="ui-card__meta" style={{ marginRight: 4 }}>Useful?</span>
-      <Button size="sm" variant="ghost" className="ui-btn--icon" disabled={busy} onClick={() => void send("helpful")}
-        aria-label="Helpful" title="Helpful"><IconThumbUp /></Button>
-      <Button size="sm" variant="ghost" className="ui-btn--icon" disabled={busy} onClick={() => void send("not_helpful")}
-        aria-label="Not helpful" title="Not helpful"><IconThumbDown /></Button>
-    </span>
-  );
-}
-
-function AskForReview({ rec }: { rec: RecommendationSet }) {
-  const toast = useToast();
-  const [comment, setComment, clear] = useDraft(`escalate-${rec.recommendation_id}`, "");
-  const [open, setOpen] = useState(rec.escalation_suggested);
-  const [done, setDone] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-  const reason: EscalationReason = rec.gaps.some((g) => !g.matched)
-    ? "no_matching_training"
-    : rec.escalation_suggested ? "low_confidence" : "employee_request";
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      await api.post(`/recommendations/${rec.recommendation_id}/escalate`, { reason, comment: comment || null });
-      clear();
-      setDone(true);
-      toast("Sent for review");
-    } catch (err) {
-      setError(toApiError(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (done) return <Notice kind="success">Sent to your manager for review. Your roadmap updates when they respond.</Notice>;
-  if (!open)
-    return <p className="ui-card__meta">Not right for you? <button type="button" className="ui-link-btn" onClick={() => setOpen(true)}>Ask HR to review</button></p>;
-  return (
-    <Card soft>
-      <form onSubmit={submit} className="ui-stack" style={{ gap: 12 }}>
-        <CardHeader title="Ask for a review" />
-        {rec.escalation_suggested ? (
-          <p className="ui-muted">These suggestions may not fully cover your gaps. A manager or HR reviewer can adjust them.</p>
-        ) : null}
-        <TextArea label="Anything the reviewer should know? (optional)" maxLength={500} value={comment}
-          hint={`${comment.length}/500`} onChange={(e) => setComment(e.target.value)} />
-        <ErrorNotice error={error} />
-        <div><Button type="submit" busy={busy}>Ask HR to review</Button></div>
-      </form>
-    </Card>
   );
 }
 
@@ -153,8 +72,10 @@ function RoleFit({ reqs, mine }: { reqs: RoleRequirements | null; mine: Map<numb
   );
 }
 
+
 export default function Recommendations() {
   const { me } = useAuth();
+  const [params, setParams] = useSearchParams();
   const catalog = useLoad(async () => {
     const [roles, training, roadmap, profile] = await Promise.all([
       api.get<{ roles: RoleSummary[] }>("/roles"),
@@ -164,33 +85,20 @@ export default function Recommendations() {
     ]);
     return { roles: roles.roles, training: training.training, roadmap, profile };
   }, []);
-  const [confirming, setConfirming] = useState(false);
-  const [params] = useSearchParams();
-  const [roleId, setRoleId] = useState<number | null>(Number(params.get("role")) || me?.career_goal_role_id || null);
+  const asked = Number(params.get("role")) || null;
+  const [roleId, setRoleId] = useState<number | null>(asked ?? me?.career_goal_role_id ?? null);
   const fit = useLoad(async () => (roleId ? api.get<RoleRequirements>(`/roles/${roleId}/requirements`).catch(() => null) : null), [roleId]);
   const [rec, setRec] = useState<RecommendationSet | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  const autoRan = useRef(false);
 
-  const current = catalog.data?.roadmap;
-  const currentItems = current?.items ?? [];
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!roleId) return;
-    // Asking for a different role replaces the roadmap, so confirm first. Re-ranking the same role refreshes it.
-    if (currentItems.length && roleId !== current?.target_role_id) setConfirming(true);
-    else void run();
-  }
-
-  async function run() {
-    setConfirming(false);
-    if (!roleId) return;
+  async function preview(id: number | null = roleId) {
+    if (!id) return;
     setBusy(true);
     setError(null);
     try {
-      setRec(await api.post<RecommendationSet>("/recommendations", { employee_id: me!.employee_id, target_role_id: roleId }));
-      catalog.reload();
+      setRec(await api.post<RecommendationSet>("/recommendations", { employee_id: me!.employee_id, target_role_id: id }));
     } catch (err) {
       setError(toApiError(err));
     } finally {
@@ -198,92 +106,61 @@ export default function Recommendations() {
     }
   }
 
+  // Arriving from the assessment (or a "Preview path" link) with ?role= shows that role's path straight away.
+  useEffect(() => {
+    if (asked && !autoRan.current) {
+      autoRan.current = true;
+      setRoleId(asked);
+      void preview(asked);
+    }
+  }, [asked]);
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    void preview();
+  }
+
   const roles = catalog.data?.roles ?? [];
   const courses = new Map((catalog.data?.training ?? []).map((t) => [t.training_id, t]));
   const mine = new Map((catalog.data?.profile?.skills ?? []).map((sk) => [sk.skill_id, sk.proficiency]));
   const role = roles.find((r) => r.id === roleId);
+  const current = catalog.data?.roadmap ?? null;
   const currentRole = roles.find((r) => r.id === current?.target_role_id);
-  const currentDone = currentItems.filter((i) => i.status === "completed").length;
 
   return (
     <Page>
-      <PageHeader eyebrow="Learning path" title="Find your learning path"
-        lede="Choose the role you want next. We compare it with your skills and rank the courses that close the gap. The ranked courses become your roadmap." />
-
-      <Card>
-        <form onSubmit={submit} className="rec-form" aria-label="Target role">
-          {catalog.loading && !roles.length ? <Skeleton height={180} radius={14} /> : (
-            <RolePicker roles={roles} value={roleId} goalId={me?.career_goal_role_id ?? null}
-              currentId={current?.target_role_id ?? null} onChange={setRoleId} />
-          )}
-          {roleId ? (
-            <div className="rec-form__foot">
-              <RoleFit reqs={fit.data ?? null} mine={mine} />
-              <Button type="submit" size="lg" shine busy={busy} disabled={busy}>Get recommendations <IconArrowRight /></Button>
-            </div>
-          ) : <p className="ui-card__meta">Choose a path and a level to see how you compare.</p>}
-        </form>
-      </Card>
+      <PageHeader eyebrow={rec ? "Path preview · nothing changes until you start it" : "Learning path"}
+        title={rec && role ? `${role.title}.` : "Find your learning path"}
+        dim={rec && role ? `${rec.gaps.length} ${rec.gaps.length === 1 ? "gap" : "gaps"}, ${rec.recommendations.length} courses.` : undefined}
+        lede={rec ? "Each course is listed under the gap it closes, numbered in the order you take them. Skip anything you already know, set your pace, then start the path."
+          : "Choose the role you want next. We compare it with your skills and suggest the courses that close the gap. You see the path before anything changes."} />
 
       <ErrorNotice error={catalog.error ?? error} />
       {error?.code === "CONFLICT" ? <p><Link to="/assessment">Complete your self-assessment</Link> first.</p> : null}
       {busy ? <ResultsSkeleton /> : null}
 
       {rec && !busy ? (
-        <>
-          <SourceNote source={rec.source} />
-          {rec.recommendations.length ? <Notice kind="success">These courses are now your roadmap{role ? ` for ${role.title}` : ""}.</Notice> : null}
-          {rec.message ? <Notice kind={rec.gaps.length ? "warning" : "success"}>{rec.message}</Notice> : null}
-          <div className="ui-grid" style={{ alignItems: "start" }}>
-            {rec.gaps.length ? (
-              <Card className="ui-span-5">
-                <CardHeader title="Your skill gaps" meta={role?.title} />
-                <GapChart rec={rec} />
-                <div className="ui-legend ui-card__foot" aria-hidden="true">
-                  <span><i />You have</span><span><i style={{ width: 2, height: 10 }} />Role needs</span>
-                </div>
-              </Card>
-            ) : null}
-            {rec.recommendations.length ? (
-              <div className={rec.gaps.length ? "ui-span-7 ui-stack" : "ui-span-12 ui-stack"}>
-                <ol className="ui-stack rec-list" aria-label="Recommended courses">
-                  {rec.recommendations.map((r) => {
-                    const c = courses.get(r.training_id);
-                    return (
-                      <li key={r.training_id}>
-                        <Card as="article">
-                          <div className="rec-card">
-                            <span className="rec-card__num ui-num" aria-hidden="true">{r.priority}</span>
-                            <div className="ui-stack" style={{ gap: 8, flex: 1, minWidth: 0 }}>
-                              <h3 className="ui-card__title">{r.title}</h3>
-                              <p className="ui-muted" style={{ fontSize: 14 }}>{r.reason}</p>
-                              {c ? (
-                                <div className="ui-row">
-                                  <Chip>{c.hours} hours</Chip><Chip>Level {c.level}</Chip><Chip>{c.provider}</Chip>
-                                </div>
-                              ) : null}
-                              <Feedback recId={rec.recommendation_id} trainingId={r.training_id} />
-                            </div>
-                          </div>
-                        </Card>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            ) : null}
-          </div>
-          {rec.gaps.length ? <AskForReview rec={rec} /> : null}
-          {rec.recommendations.length ? (
-            <div><ButtonLink to="/roadmap">Go to my roadmap <IconArrowRight /></ButtonLink></div>
-          ) : null}
-        </>
+        <PathPreview key={rec.recommendation_id} rec={rec} role={role} courses={courses} current={current} currentRole={currentRole}
+          pace={catalog.data?.profile?.pace_hours ?? 4} employeeId={me!.employee_id}
+          onChooseAnother={() => { setRec(null); if (asked) setParams({}, { replace: true }); }} />
       ) : null}
-      <ConfirmDialog open={confirming} title="Replace your roadmap?" confirmLabel="Get new recommendations"
-        onCancel={() => setConfirming(false)} onConfirm={() => void run()}>
-        Your {currentRole ? `${currentRole.title} ` : ""}roadmap has {currentItems.length} courses ({currentDone} complete).
-        New recommendations{role ? ` for ${role.title}` : ""} replace it. Progress on courses that stay on the list is kept.
-      </ConfirmDialog>
+
+      {!rec && !busy ? (
+        <Card>
+          <form onSubmit={submit} className="rec-form" aria-label="Target role">
+            {catalog.loading && !roles.length ? <Skeleton height={180} radius={14} /> : (
+              <RolePicker roles={roles} value={roleId} goalId={me?.career_goal_role_id ?? null}
+                currentId={current?.target_role_id ?? null} onChange={setRoleId} />
+            )}
+            {roleId ? (
+              <div className="rec-form__foot">
+                <RoleFit reqs={fit.data ?? null} mine={mine} />
+                <Button type="submit" size="lg" shine busy={busy} disabled={busy}>Preview path <IconArrowRight /></Button>
+              </div>
+            ) : <p className="ui-card__meta">Choose a path and a level to see how you compare.</p>}
+          </form>
+        </Card>
+      ) : null}
     </Page>
   );
 }

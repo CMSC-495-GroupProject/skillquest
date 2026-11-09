@@ -36,6 +36,19 @@ class RecommendationRepository(Repository[RecommendationSet]):
             "INSERT INTO recommendation_items (recommendation_id, training_id, priority, reason) VALUES (?, ?, ?, ?)",
             [(rec.recommendation_id, r.training_id, r.priority, r.reason) for r in rec.recommendations])
 
+    def skipped(self, recommendation_id: str) -> list[int]:
+        rows = self.conn.execute("SELECT training_id FROM recommendation_skips WHERE recommendation_id = ? "
+                                 "ORDER BY training_id", (recommendation_id,))
+        return [r["training_id"] for r in rows]
+
+    def start(self, recommendation_id: str, skipped: list[int]) -> None:
+        """Marks the set as started (once) and records the courses the employee said they already know."""
+        self.conn.execute("DELETE FROM recommendation_skips WHERE recommendation_id = ?", (recommendation_id,))
+        self.conn.executemany("INSERT INTO recommendation_skips (recommendation_id, training_id) VALUES (?, ?)",
+                              [(recommendation_id, t) for t in skipped])
+        self.conn.execute("UPDATE recommendations SET started_at = COALESCE(started_at, "
+                          "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')) WHERE id = ?", (recommendation_id,))
+
     def training_ids(self, recommendation_id: str) -> list[int]:
         rows = self.conn.execute("SELECT training_id FROM recommendation_items WHERE recommendation_id = ? "
                                  "ORDER BY priority", (recommendation_id,))

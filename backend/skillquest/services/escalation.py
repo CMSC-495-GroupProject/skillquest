@@ -11,6 +11,7 @@ from skillquest.repositories.catalog import TrainingRepository
 from skillquest.repositories.employees import EmployeeRepository
 from skillquest.repositories.progress import EscalationRepository, RoadmapRepository
 from skillquest.repositories.recommendations import RecommendationRepository
+from skillquest.services.path import start_path
 
 REVIEWER_REASON = "Selected by your reviewer."
 
@@ -76,6 +77,10 @@ class EscalationService:
                 raise ConflictError("This review is already resolved.")
             if decision == "replace":
                 self._replace_roadmap(row, training_ids, note)
+            elif self._active(row["employee_id"]) != row["recommendation_id"]:
+                # Approving a path the employee asked about before starting it makes it their roadmap.
+                start_path(self.conn, row["employee_id"], row["recommendation_id"],
+                           rec_repo.skipped(row["recommendation_id"]))
         resolved = self.repo.get(escalation_id)
         return {"escalation_id": resolved["id"], "status": resolved["status"], "resolved_by": resolved["resolved_by"],
                 "resolved_at": resolved["resolved_at"], "training_ids": json.loads(resolved["training_ids_json"])}
@@ -94,8 +99,12 @@ class EscalationService:
             "Your reviewer updated this roadmap.")
         employee_id = escalation["employee_id"]
         rec_repo.save(employee_id, original_row["role_id"], replacement)
+        rec_repo.start(replacement.recommendation_id, [])
         EmployeeRepository(self.conn).set_active_recommendation(employee_id, replacement.recommendation_id)
         RoadmapRepository(self.conn).ensure(employee_id, training_ids)
+
+    def _active(self, employee_id: int) -> str | None:
+        return EmployeeRepository(self.conn).row(employee_id)["active_recommendation_id"]
 
     def _visible(self, user: User, escalation_id: int):
         row = self.repo.get(escalation_id)

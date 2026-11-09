@@ -199,6 +199,8 @@ export function ReviewDetail() {
                     <div className="road-item__body">
                       <h3 className="road-item__title">{r.title}</h3>
                       <p className="ui-card__meta">{r.reason}</p>
+                      {rec.skipped_training_ids?.includes(r.training_id)
+                        ? <Chip>Skipped by the employee: already knows this</Chip> : null}
                     </div>
                   </li>
                 ))}

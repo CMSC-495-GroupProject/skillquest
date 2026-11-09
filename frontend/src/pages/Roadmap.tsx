@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
-import type { Roadmap as RoadmapData, RoadmapItem, RoleSummary, TrainingSummary } from "../api/types";
+import type { Profile, Roadmap as RoadmapData, RoadmapItem, RoleSummary, TrainingSummary } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useLoad } from "../hooks";
 import {
@@ -9,7 +9,9 @@ import {
   PageHeader, PageSkeleton, ProgressRing, StatusDot,
 } from "../ui/components";
 import { IconChevronDown, IconChevronUp, IconMap } from "../ui/icons";
-import { MILESTONES, shortDate, useProgress } from "./shared";
+import { Toggle } from "../ui/rating";
+import { useToast } from "../ui/toast";
+import { dateLabel, MILESTONES, PACES, readyDate, shortDate, useProgress } from "./shared";
 
 function CourseRow({ item, course, pending, current, onUpdate }: {
   item: RoadmapItem; course?: TrainingSummary; pending: boolean; current: boolean;
@@ -53,20 +55,32 @@ export default function Roadmap() {
   const { me } = useAuth();
   const id = me!.employee_id;
   const data = useLoad(async () => {
-    const [roadmap, roles, training] = await Promise.all([
+    const [roadmap, roles, training, profile] = await Promise.all([
       api.get<RoadmapData>(`/employees/${id}/roadmap`),
       api.get<{ roles: RoleSummary[] }>("/roles").catch(() => ({ roles: [] as RoleSummary[] })),
       api.get<{ training: TrainingSummary[] }>("/training").catch(() => ({ training: [] as TrainingSummary[] })),
+      api.get<Profile>(`/employees/${id}/profile`).catch(() => null),
     ]);
-    return { roadmap, roles: roles.roles, courses: training.training };
+    return { roadmap, roles: roles.roles, courses: training.training, pace: profile?.pace_hours ?? 4 };
   }, [id]);
   const progress = useProgress(id, data.reload);
+  const toast = useToast();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [paceOverride, setPace] = useState<number | null>(null);
 
   if (data.loading && !data.data) return <PageSkeleton />;
   if (!data.data) return <Page><PageHeader title="Your roadmap" /><ErrorState error={data.error} onRetry={data.reload} /></Page>;
 
   const { roadmap, roles, courses } = data.data;
+  const pace = paceOverride ?? data.data.pace;
+  async function changePace(n: number) {
+    setPace(n);
+    try {
+      await api.put(`/employees/${id}/pace`, { hours_per_week: n });
+    } catch {
+      toast("Could not save your pace", "danger");
+    }
+  }
   const role = roles.find((r) => r.id === roadmap.target_role_id);
   const byId = new Map(courses.map((c) => [c.training_id, c]));
   const items = roadmap.items;
@@ -97,7 +111,8 @@ export default function Roadmap() {
   return (
     <Page>
       <PageHeader eyebrow={role ? `Target role: ${role.title}` : undefined} title="Your roadmap."
-        dim={hoursLeft ? `About ${hoursLeft} hours to go.` : done === items.length ? "Every course is done." : undefined}
+        dim={hoursLeft ? `About ${hoursLeft} hours to go, ready by ${dateLabel(readyDate(hoursLeft, pace))}.`
+          : done === items.length ? "Every course is done." : undefined}
         lede={<>{done} of {items.length} courses complete.</>}
         actions={<><ButtonLink to="/recommendations" variant="secondary" size="sm">Change target role</ButtonLink>
           <ProgressRing value={roadmap.progress_pct} label="Roadmap progress" /></>} />
@@ -135,6 +150,13 @@ export default function Roadmap() {
             </span>
           ))}
         </div>
+        {hoursLeft ? (
+          <div className="road-track__pace">
+            <span className="ui-card__meta">Your pace</span>
+            <Toggle label="Hours of learning a week" value={pace} onChange={(n) => void changePace(n)}
+              options={PACES.map((n) => ({ value: n, label: `${n} h / week` }))} />
+          </div>
+        ) : null}
       </Card>
 
       {groups.map((g, idx) => {
