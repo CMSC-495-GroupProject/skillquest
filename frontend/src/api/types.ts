@@ -49,6 +49,7 @@ export interface Profile {
   name: string;
   career_goal_role_id: number | null;
   assessed_at: string | null;
+  pace_hours: number;
   skills: ProfileSkill[];
 }
 
@@ -70,6 +71,9 @@ export interface RecommendationItem {
 
 export interface RecommendationSet {
   recommendation_id: string;
+  /** Null while the set is only a preview. */
+  started_at: string | null;
+  skipped_training_ids: number[];
   source: Source;
   model_version: string | null;
   confidence: number | null;
@@ -95,6 +99,7 @@ export interface Roadmap {
   progress_pct: number;
   source: Source | null;
   recommendation_id: string | null;
+  started_at: string | null;
   updated_by_reviewer: boolean;
   items: RoadmapItem[];
 }

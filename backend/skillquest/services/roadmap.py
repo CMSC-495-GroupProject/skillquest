@@ -30,7 +30,9 @@ class RoadmapService:
         rec_row = RecommendationRepository(self.conn).row(rec_id) if rec_id else None
         if rec_row is None:
             return Roadmap(employee_id, row["career_goal_role_id"], 0.0, ())
-        rec = RecommendationRepository(self.conn).to_domain(rec_row)
+        recs = RecommendationRepository(self.conn)
+        rec = recs.to_domain(rec_row)
+        skipped = set(recs.skipped(rec_id))
         courses = TrainingRepository(self.conn).by_ids([r.training_id for r in rec.recommendations])
         rows = self.roadmap.rows(employee_id)
         items = tuple(RoadmapItem(r.training_id, r.title, r.priority,
@@ -38,8 +40,9 @@ class RoadmapService:
                                   milestone_for(courses[r.training_id].level), r.reason,
                                   rows[r.training_id]["updated_at"] if r.training_id in rows else None,
                                   rows[r.training_id]["completed_at"] if r.training_id in rows else None)
-                      for r in rec.recommendations)
-        return Roadmap(employee_id, rec_row["role_id"], _progress(items), items, rec.source, rec.recommendation_id)
+                      for r in rec.recommendations if r.training_id not in skipped)
+        return Roadmap(employee_id, rec_row["role_id"], _progress(items), items, rec.source, rec.recommendation_id,
+                       rec_row["started_at"])
 
     def record_progress(self, employee_id: int, training_id: int, status: str) -> ProgressResult:
         roadmap = self.build_roadmap(employee_id)
@@ -93,6 +96,7 @@ def roadmap_json(roadmap: Roadmap) -> dict:
         "progress_pct": roadmap.progress_pct,
         "source": roadmap.source,
         "recommendation_id": roadmap.recommendation_id,
+        "started_at": roadmap.started_at,
         "updated_by_reviewer": roadmap.source == "reviewer",
         "items": [{"training_id": i.training_id, "title": i.title, "priority": i.priority, "status": i.status,
                    "milestone": i.milestone, "reason": i.reason, "updated_at": i.updated_at,

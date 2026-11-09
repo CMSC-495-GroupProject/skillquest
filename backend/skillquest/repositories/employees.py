@@ -81,6 +81,9 @@ class EmployeeRepository(Repository[EmployeeProfile]):
     def set_career_goal(self, employee_id: int, role_id: int) -> None:
         self.conn.execute("UPDATE employees SET career_goal_role_id = ? WHERE id = ?", (role_id, employee_id))
 
+    def set_pace(self, employee_id: int, hours: int) -> None:
+        self.conn.execute("UPDATE employees SET pace_hours = ? WHERE id = ?", (hours, employee_id))
+
     def set_active_recommendation(self, employee_id: int, recommendation_id: str) -> None:
         self.conn.execute("UPDATE employees SET active_recommendation_id = ? WHERE id = ?",
                           (recommendation_id, employee_id))

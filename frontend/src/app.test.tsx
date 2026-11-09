@@ -107,19 +107,19 @@ describe("recommendations", () => {
       return {
         body: {
           recommendation_id: "r1", source: "rule_based", model_version: null, confidence: null,
-          escalation_suggested: true, message: null,
+          escalation_suggested: true, message: null, started_at: null, skipped_training_ids: [],
           gaps: [{ skill_id: 25, name: "Negotiation", current: 0, required: 2, gap: 2, matched: false }],
           recommendations: [{ training_id: 1, title: "SQL Fundamentals", priority: 1, reason: "Raises SQL." }],
         },
       };
     });
     renderApp("/recommendations");
-    const button = await screen.findByRole("button", { name: "Get recommendations" });
+    const button = await screen.findByRole("button", { name: "Preview path" });
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.click(button);
     expect(await screen.findByText(/rule-based order/)).toBeInTheDocument();
     expect(screen.getByText("SQL Fundamentals")).toBeInTheDocument();
-    expect(screen.getByText("No: needs a reviewer")).toBeInTheDocument();
+    expect(screen.getByText("No course covers this yet")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ask HR to review" })).toBeInTheDocument();
   });
 });
@@ -156,6 +156,17 @@ const ROADMAP = {
     { training_id: 3, title: "Statistics for Analysts", priority: 3, status: "not_started", milestone: "Intermediate",
       reason: "Raises Statistics.", updated_at: null, completed_at: null },
   ],
+};
+
+const PREVIEW = {
+  recommendation_id: "r2", started_at: null, skipped_training_ids: [], source: "model", model_version: "v1", confidence: 0.9,
+  escalation_suggested: false, message: null,
+  gaps: [{ skill_id: 5, name: "SQL", current: 1, required: 4, gap: 3, matched: true },
+    { skill_id: 7, name: "Statistics", current: 1, required: 3, gap: 2, matched: true }],
+  recommendations: [
+    { training_id: 1, title: "SQL Fundamentals", priority: 1, reason: "Raises SQL." },
+    { training_id: 3, title: "Statistics for Analysts", priority: 2, reason: "Raises Statistics." },
+    { training_id: 4, title: "Advanced SQL", priority: 3, reason: "Raises SQL further." }],
 };
 
 function employeeApi(overrides: Record<string, unknown> = {}): Handler {
@@ -363,7 +374,7 @@ describe("catalog and target role", () => {
 
   it("asks before a different target role replaces the roadmap", async () => {
     tokenStore.set("tok");
-    const fetchMock = mockFetch(employeeApi({ "/roles": { roles: [
+    const fetchMock = mockFetch(employeeApi({ "/recommendations": PREVIEW, "/roles": { roles: [
       { id: 2, title: "Data Analyst", family: "Data Analyst", level: 2 },
       { id: 3, title: "Senior Data Analyst", family: "Data Analyst", level: 3 }] } }));
     renderApp("/recommendations");
@@ -375,11 +386,49 @@ describe("catalog and target role", () => {
     expect(await screen.findByText("You meet 1 of 2 skills")).toBeInTheDocument();
     await userEvent.click(ladder.getByRole("radio", { name: "Senior Data Analyst, Senior" }));
     expect(ladder.getByRole("radio", { name: "Senior Data Analyst, Senior" })).toHaveAttribute("aria-checked", "true");
-    await userEvent.click(screen.getByRole("button", { name: /Get recommendations/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Preview path/ }));
+    // The preview changes nothing; starting a path for another role asks first.
+    await userEvent.click(await screen.findByRole("button", { name: "Start this path" }));
     expect(await screen.findByRole("heading", { name: "Replace your roadmap?" })).toBeInTheDocument();
     expect(screen.getByText(/has 3 courses \(1 complete\)/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/start"))).toBe(false);
+  });
+
+  it("previews a path, skips a known course, sets the pace and starts it", async () => {
+    tokenStore.set("tok");
+    const fetchMock = mockFetch(employeeApi({
+      "/recommendations": PREVIEW,
+      "/recommendations/r2/start": ROADMAP,
+      "/employees/1/pace": { id: 1 },
+      "/training": { training: [
+        { training_id: 1, title: "SQL Fundamentals", level: 1, hours: 8, provider: "Internal Academy", description: "",
+          skills: [{ skill_id: 5, name: "SQL", raises_to: 2 }] },
+        { training_id: 3, title: "Statistics for Analysts", level: 2, hours: 10, provider: "DataPath", description: "",
+          skills: [{ skill_id: 7, name: "Statistics", raises_to: 3 }] },
+        { training_id: 4, title: "Advanced SQL", level: 4, hours: 12, provider: "DataPath", description: "",
+          skills: [{ skill_id: 5, name: "SQL", raises_to: 4 }] }] },
+      "/employees/1/roadmap": { ...ROADMAP, items: [], recommendation_id: null },
+    }));
+    renderApp("/recommendations?role=2");
+    // ?role= previews straight away; each course sits under the gap it closes
+    const sql = within(await screen.findByRole("region", { name: "SQL" }));
+    expect(sql.getByText("SQL Fundamentals")).toBeInTheDocument();
+    expect(sql.getByText("Advanced SQL")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Statistics" })).getByText("Statistics for Analysts")).toBeInTheDocument();
+    expect(screen.getByText(/30 hours · about 8 weeks/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "I know this SQL Fundamentals" }));
+    expect(screen.getByText(/22 hours · about 6 weeks/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "6 h / week" }));
+    expect(screen.getByText(/22 hours · about 4 weeks/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Start this path" }));
+
+    expect(await screen.findByRole("heading", { name: /^Your roadmap/, level: 1 })).toBeInTheDocument();
+    const pace = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/pace"))!;
+    expect(pace[1]!.body).toBe(JSON.stringify({ hours_per_week: 6 }));
+    const start = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/start"))!;
+    expect(start[1]!.body).toBe(JSON.stringify({ skipped_training_ids: [1] }));
   });
 });
 

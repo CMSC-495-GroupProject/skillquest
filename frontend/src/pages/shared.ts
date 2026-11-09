@@ -91,3 +91,37 @@ export function areaOf(course: TrainingSummary, categories: Map<number, string>)
   }
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "General";
 }
+
+export const PACES = [2, 4, 6] as const;
+export const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
+  "October", "November", "December"];
+
+/** Whole weeks to finish `hours` at `pace` hours a week; 0 when nothing is left. */
+export function weeksFor(hours: number, pace: number): number {
+  return hours > 0 && pace > 0 ? Math.ceil(hours / pace) : 0;
+}
+
+/** The day the remaining hours are done at this pace, counted in whole weeks from `from`. */
+export function readyDate(hours: number, pace: number, from = new Date()): Date {
+  const d = new Date(from.getTime());
+  d.setDate(d.getDate() + weeksFor(hours, pace) * 7);
+  return d;
+}
+
+/** "Apr 19, 2027". */
+export function dateLabel(d: Date): string {
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+}
+
+/** Hours behind the pace since the path started, with one week of slack; 0 when on track or not started. */
+export function hoursBehind(startedAt: string | null | undefined, doneHours: number, pace: number, now = new Date()): number {
+  const start = startedAt ? Date.parse(startedAt) : NaN;
+  if (Number.isNaN(start)) return 0;
+  const weeks = Math.floor((now.getTime() - start) / (7 * 24 * 3600 * 1000));
+  return Math.max(0, (weeks - 1) * pace - doneHours);
+}
+
+/** Same rule as the backend: course level 1-2 Foundations, 3 Intermediate, 4-5 Advanced. */
+export function milestoneFor(level: number): (typeof MILESTONES)[number] {
+  return level <= 2 ? "Foundations" : level === 3 ? "Intermediate" : "Advanced";
+}

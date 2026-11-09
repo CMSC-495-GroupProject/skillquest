@@ -50,6 +50,14 @@ class CareerGoalBody(StrictModel):
     role_id: PositiveId
 
 
+class PaceBody(StrictModel):
+    hours_per_week: Literal[2, 4, 6]
+
+
+class StartPathBody(StrictModel):
+    skipped_training_ids: Annotated[list[PositiveId], Field(max_length=10)] = []
+
+
 class RecommendationBody(StrictModel):
     employee_id: PositiveId
     target_role_id: PositiveId

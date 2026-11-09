@@ -24,7 +24,6 @@ from skillquest.domain import (
 from skillquest.errors import ConflictError, NotFoundError
 from skillquest.repositories.catalog import RoleRepository, SkillRepository, TrainingRepository
 from skillquest.repositories.employees import EmployeeRepository
-from skillquest.repositories.progress import RoadmapRepository
 from skillquest.repositories.recommendations import AuditLog, PromptRepository, RankingCache, RecommendationRepository
 
 log = logging.getLogger("skillquest.ai")
@@ -147,19 +146,19 @@ class RecommendationService:
         return out
 
     def _save(self, employee_id: int, role_id: int, result: RecommendationSet) -> None:
-        employees = EmployeeRepository(self.conn)
+        """Saved as a preview: the roadmap changes only when the employee starts it (services.path)."""
         with transaction(self.conn):
             RecommendationRepository(self.conn).save(employee_id, role_id, result)
             AuditLog(self.conn).write(role_id, len(result.gaps), result.source, result.confidence,
                                       result.model_version, result.prompt_version)
-            employees.set_career_goal(employee_id, role_id)
-            employees.set_active_recommendation(employee_id, result.recommendation_id)
-            RoadmapRepository(self.conn).ensure(employee_id, [r.training_id for r in result.recommendations])
 
 
-def to_json(result: RecommendationSet, names: dict[int, str]) -> dict:
+def to_json(result: RecommendationSet, names: dict[int, str], started_at: str | None = None,
+            skipped: list[int] | None = None) -> dict:
     return {
         "recommendation_id": result.recommendation_id,
+        "started_at": started_at,
+        "skipped_training_ids": skipped or [],
         "source": result.source,
         "model_version": result.model_version,
         "confidence": result.confidence,

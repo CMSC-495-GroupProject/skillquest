@@ -8,6 +8,7 @@ def ana(client, auth):
     client.post("/api/employees/1/assessment", headers=h,
                 json={"answers": [{"skill_id": 5, "proficiency": 1}, {"skill_id": 6, "proficiency": 2}]})
     rec = client.post("/api/recommendations", headers=h, json={"employee_id": 1, "target_role_id": 2}).get_json()
+    assert client.post(f"/api/recommendations/{rec['recommendation_id']}/start", headers=h, json={}).status_code == 200
     return h, rec
 
 

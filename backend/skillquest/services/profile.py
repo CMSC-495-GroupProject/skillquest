@@ -18,7 +18,8 @@ class ProfileService:
         if row is None:
             raise NotFoundError("Employee not found.")
         return {"id": row["id"], "name": row["name"], "career_goal_role_id": row["career_goal_role_id"],
-                "assessed_at": row["assessed_at"], "skills": self.employees.skills_with_names(employee_id)}
+                "assessed_at": row["assessed_at"], "pace_hours": row["pace_hours"],
+                "skills": self.employees.skills_with_names(employee_id)}
 
     def update_skills(self, employee_id: int, skills: list[SkillRating]) -> dict:
         self._validate(skills, "skills")
@@ -39,6 +40,11 @@ class ProfileService:
             raise NotFoundError("Role not found.", field="role_id")
         with transaction(self.conn):
             self.employees.set_career_goal(employee_id, role_id)
+        return self.get_profile(employee_id)
+
+    def set_pace(self, employee_id: int, hours: int) -> dict:
+        with transaction(self.conn):
+            self.employees.set_pace(employee_id, hours)
         return self.get_profile(employee_id)
 
     def _validate(self, skills: list[SkillRating], field: str) -> None:
