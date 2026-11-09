@@ -131,6 +131,43 @@ describe("accessibility", () => {
     await noViolations(container);
   });
 
+  it("goal-first rating, role matches and the path preview have no axe violations", async () => {
+    sessionStorage.clear();
+    tokenStore.set("tok");
+    const levels = ["one", "two", "three", "four", "five"];
+    serve({
+      "/me": { body: { employee_id: 1, name: "Ana Lopez", role: "employee", career_goal_role_id: 2, assessed_at: "2026-11-08" } },
+      "/roles": { body: { roles: [{ id: 2, title: "Data Analyst", family: "Data Analyst", level: 2 }] } },
+      "/skills": { body: { skills: [{ id: 5, name: "SQL", category: "Data", levels }] } },
+      "/training": { body: { training: TRAINING } },
+      "/employees/1/profile": { body: { id: 1, name: "Ana Lopez", career_goal_role_id: 2, assessed_at: "2026-11-08", pace_hours: 4,
+        skills: [{ skill_id: 5, name: "SQL", category: "Data", proficiency: 1, source: "import", confidence: null }] } },
+      "/employees/1/roadmap": { body: { target_role_id: null, progress_pct: 0, source: null, recommendation_id: null,
+        started_at: null, updated_by_reviewer: false, items: [] } },
+      "/roles/2/requirements": { body: { role_id: 2, title: "Data Analyst", required_skills: [
+        { skill_id: 5, name: "SQL", min_proficiency: 3, importance: 3 }] } },
+      "PUT /employees/1/career-goal": { body: { id: 1 } },
+      "/employees/1/role-matches": { body: { goal_role_id: 2, roles: [{ role_id: 2, title: "Data Analyst", family: "Data Analyst",
+        level: 2, required: 1, met: 0, met_skills: [], gaps: [{ skill_id: 5, name: "SQL", current: 1, required: 3 }], hours: 8, course_ids: [1] }] } },
+      "POST /recommendations": { body: { recommendation_id: "r3", started_at: null, skipped_training_ids: [], source: "model",
+        model_version: "v1", confidence: 0.9, escalation_suggested: false, message: null,
+        gaps: [{ skill_id: 5, name: "SQL", current: 1, required: 3, gap: 2, matched: true }],
+        recommendations: [{ training_id: 1, title: "SQL Fundamentals", priority: 1, reason: "Raises SQL." }] } },
+    });
+    const first = renderAt("/assessment");
+    await userEvent.click(await screen.findByRole("button", { name: /Rate my skills/ }));
+    expect(await screen.findByText(/Your HR record says level 1/)).toBeInTheDocument();
+    await noViolations(first.container);
+    first.unmount();
+
+    const second = renderAt("/recommendations");
+    expect(await screen.findByRole("list", { name: "Roles that fit you" })).toBeInTheDocument();
+    await noViolations(second.container);
+    await userEvent.click(screen.getByRole("button", { name: "Preview path to Data Analyst" }));
+    expect(await screen.findByRole("button", { name: "Start this path" })).toBeInTheDocument();
+    await noViolations(second.container);
+  });
+
   it("login page has no axe violations", async () => {
     serve({ "/me": { status: 401, body: {} } });
     const { container } = renderAt("/login");

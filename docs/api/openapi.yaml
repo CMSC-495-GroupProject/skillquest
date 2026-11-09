@@ -519,6 +519,37 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /employees/{employee_id}/role-matches:
+    get:
+      tags: [Employees]
+      operationId: getRoleMatches
+      summary: Roles ranked by how close the employee is
+      description: >-
+        Every role with the skills the employee already meets, the skills still to grow and the
+        hours of the courses that would close the gaps, closest roles first (fewest hours, then
+        the largest share of skills met). Uses the rule-based course choice, never the model.
+        The employee, their manager or an admin may read it; anyone else gets 404 (403 for
+        another manager).
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      responses:
+        '200':
+          description: Roles ranked by fit.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleMatchList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /employees/{employee_id}/pace:
     put:
       tags: [Employees]
@@ -2189,6 +2220,63 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RoadmapItem'
+    RoleMatch:
+      type: object
+      required: [role_id, title, family, level, required, met, met_skills, gaps, hours, course_ids]
+      properties:
+        role_id:
+          type: integer
+        title:
+          type: string
+        family:
+          type: string
+          description: The career path the role belongs to.
+        level:
+          type: integer
+          minimum: 1
+          maximum: 4
+        required:
+          type: integer
+          description: Number of skills the role needs.
+        met:
+          type: integer
+          description: Number of those skills the employee already meets.
+        met_skills:
+          type: array
+          items:
+            type: string
+        gaps:
+          type: array
+          items:
+            type: object
+            required: [skill_id, name, current, required]
+            properties:
+              skill_id:
+                type: integer
+              name:
+                type: string
+              current:
+                type: integer
+              required:
+                type: integer
+        hours:
+          type: integer
+          description: Total hours of the courses that would close the gaps (0 when the role is already met).
+        course_ids:
+          type: array
+          items:
+            type: integer
+          description: Those courses, in the order they would be taken.
+    RoleMatchList:
+      type: object
+      required: [goal_role_id, roles]
+      properties:
+        goal_role_id:
+          type: [integer, 'null']
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleMatch'
     StartPathRequest:
       type: object
       additionalProperties: false

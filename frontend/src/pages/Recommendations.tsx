@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { Profile, RecommendationSet, Roadmap, RoleRequirements, RoleSummary, TrainingSummary } from "../api/types";
+import type {
+  Profile, RecommendationSet, Roadmap, RoleMatchList, RoleRequirements, RoleSummary, TrainingSummary,
+} from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { toApiError, useLoad } from "../hooks";
 import { Button, Card, Chip, ErrorNotice, LevelMeter, Page, PageHeader, ProgressBar, Skeleton } from "../ui/components";
 import { IconArrowRight } from "../ui/icons";
 import { RolePicker } from "../ui/RolePicker";
 import PathPreview from "./PathPreview";
+import RoleMatches from "./RoleMatches";
 
 export { SourceNote } from "./PathPreview";
 
@@ -77,13 +80,14 @@ export default function Recommendations() {
   const { me } = useAuth();
   const [params, setParams] = useSearchParams();
   const catalog = useLoad(async () => {
-    const [roles, training, roadmap, profile] = await Promise.all([
+    const [roles, training, roadmap, profile, matches] = await Promise.all([
       api.get<{ roles: RoleSummary[] }>("/roles"),
       api.get<{ training: TrainingSummary[] }>("/training").catch(() => ({ training: [] as TrainingSummary[] })),
       api.get<Roadmap>(`/employees/${me!.employee_id}/roadmap`).catch(() => null),
       api.get<Profile>(`/employees/${me!.employee_id}/profile`).catch(() => null),
+      api.get<RoleMatchList>(`/employees/${me!.employee_id}/role-matches`).catch(() => null),
     ]);
-    return { roles: roles.roles, training: training.training, roadmap, profile };
+    return { roles: roles.roles, training: training.training, roadmap, profile, matches };
   }, []);
   const asked = Number(params.get("role")) || null;
   const [roleId, setRoleId] = useState<number | null>(asked ?? me?.career_goal_role_id ?? null);
@@ -92,6 +96,7 @@ export default function Recommendations() {
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const autoRan = useRef(false);
+  const [browse, setBrowse] = useState(false);
 
   async function preview(id: number | null = roleId) {
     if (!id) return;
@@ -126,14 +131,20 @@ export default function Recommendations() {
   const role = roles.find((r) => r.id === roleId);
   const current = catalog.data?.roadmap ?? null;
   const currentRole = roles.find((r) => r.id === current?.target_role_id);
+  // People with skills on their profile start from roles ranked by fit; everyone else picks from the career paths.
+  const matches = catalog.data?.profile?.skills?.length && catalog.data.matches?.roles?.length ? catalog.data.matches : null;
+  const showMatches = Boolean(matches) && !browse;
+  const pace = catalog.data?.profile?.pace_hours ?? 4;
 
   return (
     <Page>
       <PageHeader eyebrow={rec ? "Path preview · nothing changes until you start it" : "Learning path"}
-        title={rec && role ? `${role.title}.` : "Find your learning path"}
-        dim={rec && role ? `${rec.gaps.length} ${rec.gaps.length === 1 ? "gap" : "gaps"}, ${rec.recommendations.length} courses.` : undefined}
+        title={rec && role ? `${role.title}.` : showMatches ? "Where to next?" : "Find your learning path"}
+        dim={rec && role ? `${rec.gaps.length} ${rec.gaps.length === 1 ? "gap" : "gaps"}, ${rec.recommendations.length} courses.`
+          : showMatches && !busy ? "Roles ranked by how close you are." : undefined}
         lede={rec ? "Each course is listed under the gap it closes, numbered in the order you take them. Skip anything you already know, set your pace, then start the path."
-          : "Choose the role you want next. We compare it with your skills and suggest the courses that close the gap. You see the path before anything changes."} />
+          : showMatches ? undefined
+            : "Choose the role you want next. We compare it with your skills and suggest the courses that close the gap. You see the path before anything changes."} />
 
       <ErrorNotice error={catalog.error ?? error} />
       {error?.code === "CONFLICT" ? <p><Link to="/assessment">Complete your self-assessment</Link> first.</p> : null}
@@ -141,11 +152,16 @@ export default function Recommendations() {
 
       {rec && !busy ? (
         <PathPreview key={rec.recommendation_id} rec={rec} role={role} courses={courses} current={current} currentRole={currentRole}
-          pace={catalog.data?.profile?.pace_hours ?? 4} employeeId={me!.employee_id}
+          pace={pace} employeeId={me!.employee_id}
           onChooseAnother={() => { setRec(null); if (asked) setParams({}, { replace: true }); }} />
       ) : null}
 
-      {!rec && !busy ? (
+      {!rec && !busy && showMatches && matches ? (
+        <RoleMatches data={matches} pace={pace} onBrowse={() => setBrowse(true)}
+          onPreview={(id) => { setRoleId(id); void preview(id); }} />
+      ) : null}
+
+      {!rec && !busy && !showMatches ? (
         <Card>
           <form onSubmit={submit} className="rec-form" aria-label="Target role">
             {catalog.loading && !roles.length ? <Skeleton height={180} radius={14} /> : (
@@ -158,6 +174,7 @@ export default function Recommendations() {
                 <Button type="submit" size="lg" shine busy={busy} disabled={busy}>Preview path <IconArrowRight /></Button>
               </div>
             ) : <p className="ui-card__meta">Choose a path and a level to see how you compare.</p>}
+            {matches ? <button type="button" className="ui-link-btn" onClick={() => setBrowse(false)}>Back to roles that fit you</button> : null}
           </form>
         </Card>
       ) : null}

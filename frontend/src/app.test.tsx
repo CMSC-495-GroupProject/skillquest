@@ -395,6 +395,47 @@ describe("catalog and target role", () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/start"))).toBe(false);
   });
 
+  it("ranks roles by fit, filters, compares and previews one", async () => {
+    tokenStore.set("tok");
+    const gap = (skill_id: number, name: string, current: number, required: number) => ({ skill_id, name, current, required });
+    const fetchMock = mockFetch(employeeApi({
+      "/recommendations": PREVIEW,
+      "/employees/1/role-matches": { goal_role_id: 3, roles: [
+        { role_id: 2, title: "Data Analyst", family: "Data Analyst", level: 2, required: 2, met: 1, met_skills: ["SQL"],
+          gaps: [gap(7, "Statistics", 1, 3)], hours: 10, course_ids: [3] },
+        { role_id: 9, title: "Business Analyst", family: "Business Analyst", level: 2, required: 3, met: 1, met_skills: ["SQL"],
+          gaps: [gap(23, "Business Analysis", 0, 3), gap(28, "Stakeholder Communication", 1, 3)], hours: 16, course_ids: [11, 12] },
+        { role_id: 3, title: "Senior Data Analyst", family: "Data Analyst", level: 3, required: 2, met: 0, met_skills: [],
+          gaps: [gap(7, "Statistics", 1, 4), gap(5, "SQL", 3, 4)], hours: 30, course_ids: [3, 4] },
+      ] },
+    }));
+    renderApp("/recommendations");
+    expect(await screen.findByRole("heading", { name: /^Where to next\?/, level: 1 })).toBeInTheDocument();
+    const list = within(screen.getByRole("list", { name: "Roles that fit you" }));
+    expect(list.getAllByRole("article")).toHaveLength(3);
+    const analyst = within(list.getByRole("article", { name: "Data Analyst" }));
+    expect(analyst.getByText("Its course also counts toward your goal")).toBeInTheDocument();
+    expect(analyst.getByText("Your career path · uses your SQL")).toBeInTheDocument();
+    expect(within(list.getByRole("article", { name: "Business Analyst" })).getByText("Business Analysis → 3 (new)")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "New direction" }));
+    expect(list.getAllByRole("article")).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Best fit" }));
+    const again = within(list.getByRole("article", { name: "Data Analyst" }));
+
+    // the goal starts in the comparison; adding Data Analyst shows the table and the stepping-stone note
+    await userEvent.click(again.getByRole("checkbox", { name: /Compare/ }));
+    const table = within(screen.getByRole("table"));
+    expect(table.getByRole("columnheader", { name: "Data Analyst" })).toBeInTheDocument();
+    expect(table.getByRole("columnheader", { name: "Senior Data Analyst" })).toBeInTheDocument();
+    expect(screen.getByText(/Stepping stone: every course for Data Analyst/)).toBeInTheDocument();
+
+    await userEvent.click(again.getByRole("button", { name: "Preview path to Data Analyst" }));
+    expect(await screen.findByRole("button", { name: "Start this path" })).toBeInTheDocument();
+    const post = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith("/recommendations") && init?.method === "POST")!;
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ employee_id: 1, target_role_id: 2 });
+  });
+
   it("previews a path, skips a known course, sets the pace and starts it", async () => {
     tokenStore.set("tok");
     const fetchMock = mockFetch(employeeApi({

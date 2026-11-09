@@ -190,3 +190,21 @@ export interface RoleRequirements {
   title: string;
   required_skills: { skill_id: number; name: string; min_proficiency: number; importance: number }[];
 }
+
+export interface RoleMatch {
+  role_id: number;
+  title: string;
+  family: string;
+  level: number;
+  required: number;
+  met: number;
+  met_skills: string[];
+  gaps: { skill_id: number; name: string; current: number; required: number }[];
+  hours: number;
+  course_ids: number[];
+}
+
+export interface RoleMatchList {
+  goal_role_id: number | null;
+  roles: RoleMatch[];
+}
