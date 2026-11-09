@@ -787,7 +787,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-si
 .mark--import { background: var(--sq-fill-2); color: var(--sq-text-2); }
 .mark--self { background: transparent; color: var(--sq-text-2); border: 1px dashed var(--sq-need); }
 .mark--pending { background: var(--sq-warning-bg); color: var(--sq-warning); }
-.skill-view { grid-template-columns: minmax(0, 1fr) 110px minmax(150px, 230px) minmax(112px, auto); }
+.skill-view { grid-template-columns: minmax(140px, 1fr) 104px minmax(150px, 210px) 112px; }
 .skill-view__src { justify-self: start; min-width: 0; }
 .skill-view__act { justify-self: end; }
 @media (max-width: 700px) { .skill-view { grid-template-columns: minmax(0, 1fr) 110px; } .skill-view__src, .skill-view__act { grid-column: span 1; } }

@@ -111,9 +111,8 @@ export default function Roadmap() {
   return (
     <Page>
       <PageHeader eyebrow={role ? `Target role: ${role.title}` : undefined} title="Your roadmap."
-        dim={hoursLeft ? `About ${hoursLeft} hours to go, ready by ${dateLabel(readyDate(hoursLeft, pace))}.`
-          : done === items.length ? "Every course is done." : undefined}
-        lede={<>{done} of {items.length} courses complete.</>}
+        dim={hoursLeft ? `Ready by ${dateLabel(readyDate(hoursLeft, pace))}.` : done === items.length ? "Every course is done." : undefined}
+        lede={<>{done} of {items.length} courses complete{hoursLeft ? `, about ${hoursLeft} hours to go at ${pace} hours a week` : ""}.</>}
         actions={<><ButtonLink to="/recommendations" variant="secondary" size="sm">Change target role</ButtonLink>
           <ProgressRing value={roadmap.progress_pct} label="Roadmap progress" /></>} />
 
@@ -152,9 +151,9 @@ export default function Roadmap() {
         </div>
         {hoursLeft ? (
           <div className="road-track__pace">
-            <span className="ui-card__meta">Your pace</span>
+            <span className="ui-card__meta">Your pace, hours a week</span>
             <Toggle label="Hours of learning a week" value={pace} onChange={(n) => void changePace(n)}
-              options={PACES.map((n) => ({ value: n, label: `${n} h / week` }))} />
+              options={PACES.map((n) => ({ value: n, label: `${n} h` }))} />
           </div>
         ) : null}
       </Card>

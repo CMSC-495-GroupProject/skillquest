@@ -196,7 +196,7 @@ export default function PathPreview({ rec, role, courses, current, currentRole, 
                     <span className="ui-gapbar__need" style={{ left: `calc(${(g.required / 5) * 100}% - 1px)` }} />
                   </div>
                 ) : null}
-                {!g.matched ? <Chip tone="warning">No course covers this yet</Chip> : null}
+                {!g.matched ? <Chip tone="warning">{g.courses.length ? `No course reaches level ${g.required} yet` : "No course covers this yet"}</Chip> : null}
               </div>
               <ol className="path-courses">
                 {g.courses.map((c) => {
@@ -237,9 +237,9 @@ export default function PathPreview({ rec, role, courses, current, currentRole, 
                 <p className="ui-card__meta ui-num">{total} hours · about {weeks} {weeks === 1 ? "week" : "weeks"}</p>
               </div>
               <div className="ui-stack" style={{ gap: 8 }}>
-                <span className="ui-label-strong">Your pace</span>
+                <span className="ui-label-strong">Your pace, hours a week</span>
                 <Toggle label="Hours of learning a week" value={hoursPerWeek} onChange={(n) => void changePace(n)}
-                  options={PACES.map((n) => ({ value: n, label: `${n} h / week` }))} />
+                  options={PACES.map((n) => ({ value: n, label: `${n} h` }))} />
               </div>
               {skipped.length ? (
                 <Notice>{skipped.length} {skipped.length === 1 ? "course" : "courses"} skipped. Skipping does not change your

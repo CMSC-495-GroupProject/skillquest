@@ -43,7 +43,7 @@ export function ReviewQueue() {
   return (
     <Page>
       <PageHeader eyebrow="Manager review" title="Review queue"
-        lede="Recommendations the system was unsure about, or that an employee asked a person to check." />
+        lede="Recommendations an employee asked a person to check, and skill levels your team asked you to confirm." />
       <div className="ui-spread">
         <Tabs label="Review status" value={status} onChange={(s) => { setStatus(s); setPage(1); }} items={[
           { value: "open", label: "Open", count: status === "open" ? queue.data?.total : undefined },

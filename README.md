@@ -12,8 +12,8 @@ CMSC 495 Computer Science Capstone, University of Maryland Global Campus, Fall 2
 
 | For | What they can do |
 |---|---|
-| Employees | Rate their skills, choose a target role, get ranked courses with reasons, rate suggestions, ask for a human review, follow a roadmap with milestones, earn badges |
-| Managers | Review requests from direct reports, compare gaps with the suggestions, approve or replace the course list |
+| Employees | Choose a goal and rate the skills it needs with can-do statements, see roles ranked by how close they are, preview a path with a ready-by date before starting it, ask for a human review, follow a roadmap with milestones, confirm what each course taught them, take an optional quick check, earn badges |
+| Managers | Review requests from direct reports, compare gaps with the suggestions, approve or replace the course list, confirm or adjust their reports' skill levels |
 | Admins | Import skills and role requirements from HR-system CSV exports, see prompt versions with their accuracy and fairness results, see the anonymous audit summary |
 
 The AI feature (Claude Haiku 5.5) ranks candidate courses and explains each choice. Gap analysis, validation, coverage scoring and the fallback ranking are deterministic code, so the app keeps working, with the same results for the same inputs, when the model is slow, unavailable or not configured.
