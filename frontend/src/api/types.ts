@@ -42,6 +42,11 @@ export interface ProfileSkill {
   proficiency: number;
   source: SkillSource;
   confidence: Confidence | null;
+  /** Name of the manager who confirmed this level. */
+  confirmed_by: string | null;
+  confirmed_at: string | null;
+  /** When a quick check passed at this level. */
+  checked_at: string | null;
 }
 
 export interface Profile {
@@ -207,4 +212,25 @@ export interface RoleMatch {
 export interface RoleMatchList {
   goal_role_id: number | null;
   roles: RoleMatch[];
+}
+
+export interface Checkin {
+  training_id: number;
+  title: string;
+  skills: { skill_id: number; name: string; current: number; level: number; statement: string | null }[];
+}
+
+export interface Confirmation {
+  confirmation_id: number;
+  employee_id: number;
+  employee_name: string;
+  skill_id: number;
+  skill_name: string;
+  level: number;
+  statement: string | null;
+  status: "open" | "confirmed" | "suggested" | "accepted" | "declined";
+  suggested_level: number | null;
+  note: string | null;
+  created_at: string;
+  resolved_at: string | null;
 }

@@ -54,6 +54,8 @@ tags:
     description: Training recommendations for a target role, and feedback on them.
   - name: Escalations
     description: Human review of recommendations by a manager or admin.
+  - name: Skill evidence
+    description: Course check-ins and manager confirmations that keep skill levels honest.
   - name: Admin
     description: CSV import, prompt versions and the recommendation audit summary.
 paths:
@@ -519,6 +521,203 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /employees/{employee_id}/checkins:
+    get:
+      tags: [Skill evidence]
+      operationId: getCheckins
+      summary: Courses waiting for a skill check-in
+      description: >-
+        Completing a course no longer raises skills directly. Each finished course is listed with
+        the skills it teaches, the level it would reach and the can-do statement for that level,
+        until the employee answers. The employee, their manager or an admin may read it.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      responses:
+        '200':
+          description: Pending check-ins, oldest first.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckinList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /employees/{employee_id}/checkins/{training_id}:
+    post:
+      tags: [Skill evidence]
+      operationId: answerCheckin
+      summary: Answer a course check-in
+      description: >-
+        yes raises each skill the course teaches to its level (source training) and never lowers
+        one; not_yet keeps the current levels. Either way the check-in is cleared. Badges were
+        already awarded when the course was completed. Only the employee may call it; a course
+        with no pending check-in returns 404.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+        - name: training_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckinRequest'
+            example:
+              answer: yes
+      responses:
+        '200':
+          description: The updated profile.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /employees/{employee_id}/confirmations:
+    get:
+      tags: [Skill evidence]
+      operationId: getMyConfirmations
+      summary: The employee's pending confirmation requests
+      description: Requests still waiting for the manager (open) or for the employee to answer a suggestion.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      responses:
+        '200':
+          description: Pending requests.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmationList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags: [Skill evidence]
+      operationId: requestConfirmations
+      summary: Ask the manager to confirm skill levels
+      description: >-
+        Creates one request per skill at its current level; a skill that already has a pending
+        request is left as it is. Only the employee may call it. A skill that is not on the
+        profile returns 400; an employee without a manager gets 409.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmationRequest'
+            example:
+              skill_ids: [5, 7]
+      responses:
+        '201':
+          description: Pending requests.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmationList'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /employees/{employee_id}/confirmations/{confirmation_id}:
+    post:
+      tags: [Skill evidence]
+      operationId: answerSuggestion
+      summary: Accept or decline the manager's suggested level
+      description: >-
+        Accepting sets the skill to the suggested level and marks it confirmed by the manager;
+        declining keeps the employee's own level. Only the employee may call it; a request with
+        no suggestion returns 409.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+        - $ref: '#/components/parameters/ConfirmationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmationResponse'
+            example:
+              accept: true
+      responses:
+        '200':
+          description: The updated profile.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /employees/{employee_id}/role-matches:
     get:
       tags: [Employees]
@@ -1063,6 +1262,76 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /confirmations:
+    get:
+      tags: [Skill evidence]
+      operationId: confirmationQueue
+      summary: Skill levels waiting for a manager
+      description: Open requests from the manager's direct reports (every employee for an admin), oldest first.
+      responses:
+        '200':
+          description: Open requests.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmationList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /confirmations/{confirmation_id}:
+    put:
+      tags: [Skill evidence]
+      operationId: decideConfirmation
+      summary: Confirm a level or suggest another
+      description: >-
+        confirm marks the employee's level as confirmed by the caller (409 if the level changed
+        since the request); suggest proposes a different level with an optional note, which the
+        employee then accepts or declines. Only the employee's manager or an admin may answer, and
+        only once.
+      parameters:
+        - $ref: '#/components/parameters/ConfirmationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmationDecision'
+            example:
+              decision: suggest
+              level: 2
+              note: I have seen you write joins with help.
+      responses:
+        '200':
+          description: The answered request.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Confirmation'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /escalations:
     get:
       tags: [Escalations]
@@ -1426,6 +1695,13 @@ components:
         HS256 JWT from POST /auth/login. Claims: sub (employee id), role, iat, exp.
         Send as `Authorization: Bearer <token>`.
   parameters:
+    ConfirmationId:
+      name: confirmation_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
     EmployeeId:
       name: employee_id
       in: path
@@ -1953,6 +2229,16 @@ components:
           description: Where the current level came from. Re-saving the same level keeps its source.
         confidence:
           $ref: '#/components/schemas/Confidence'
+        confirmed_by:
+          type: [string, 'null']
+          description: Name of the manager who confirmed this level; cleared when the level changes.
+        confirmed_at:
+          type: [string, 'null']
+          format: date-time
+        checked_at:
+          type: [string, 'null']
+          format: date-time
+          description: When a quick check passed at this level; cleared when the level changes.
         skill_id:
           type: integer
           minimum: 1
@@ -2220,6 +2506,121 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RoadmapItem'
+    CheckinList:
+      type: object
+      required: [checkins]
+      properties:
+        checkins:
+          type: array
+          items:
+            type: object
+            required: [training_id, title, skills]
+            properties:
+              training_id:
+                type: integer
+              title:
+                type: string
+              skills:
+                type: array
+                items:
+                  type: object
+                  required: [skill_id, name, current, level, statement]
+                  properties:
+                    skill_id:
+                      type: integer
+                    name:
+                      type: string
+                    current:
+                      type: integer
+                    level:
+                      type: integer
+                      description: The level the course teaches.
+                    statement:
+                      type: [string, 'null']
+    CheckinRequest:
+      type: object
+      additionalProperties: false
+      required: [answer]
+      properties:
+        answer:
+          type: string
+          enum: ['yes', not_yet]
+    Confirmation:
+      type: object
+      required: [confirmation_id, employee_id, employee_name, skill_id, skill_name, level, statement, status,
+                 suggested_level, note, created_at, resolved_at]
+      properties:
+        confirmation_id:
+          type: integer
+        employee_id:
+          type: integer
+        employee_name:
+          type: string
+        skill_id:
+          type: integer
+        skill_name:
+          type: string
+        level:
+          type: integer
+          description: The level the employee asked to have confirmed.
+        statement:
+          type: [string, 'null']
+        status:
+          type: string
+          enum: [open, confirmed, suggested, accepted, declined]
+        suggested_level:
+          type: [integer, 'null']
+        note:
+          type: [string, 'null']
+        created_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: [string, 'null']
+          format: date-time
+    ConfirmationList:
+      type: object
+      required: [confirmations]
+      properties:
+        confirmations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Confirmation'
+    ConfirmationRequest:
+      type: object
+      additionalProperties: false
+      required: [skill_ids]
+      properties:
+        skill_ids:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            type: integer
+            minimum: 1
+    ConfirmationResponse:
+      type: object
+      additionalProperties: false
+      required: [accept]
+      properties:
+        accept:
+          type: boolean
+    ConfirmationDecision:
+      type: object
+      additionalProperties: false
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [confirm, suggest]
+        level:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5
+          description: Required for suggest, and different from the employee's level.
+        note:
+          type: [string, 'null']
+          maxLength: 500
     RoleMatch:
       type: object
       required: [role_id, title, family, level, required, met, met_skills, gaps, hours, course_ids]

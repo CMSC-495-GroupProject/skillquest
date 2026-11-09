@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
-import type { Badge, BadgeInfo, Confidence, Profile, Roadmap, RoleRequirements, RoleSummary, Skill } from "../api/types";
+import type {
+  Badge, BadgeInfo, Checkin, Confidence, Confirmation, Profile, Roadmap, RoleRequirements, RoleSummary, Skill,
+} from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { toApiError, useDraft, useLoad } from "../hooks";
 import {
-  BadgeEmblem, Button, ButtonLink, Card, CardHeader, Chip, EmptyState, ErrorNotice, ErrorState, LEVEL_NAMES, LevelMeter,
+  BadgeEmblem, Button, ButtonLink, Card, CardHeader, EmptyState, ErrorNotice, ErrorState, LEVEL_NAMES, LevelMeter,
   MeterLegend, Page, PageHeader, PageSkeleton, ProgressBar, Stats,
 } from "../ui/components";
 import { IconEdit, IconLayers } from "../ui/icons";
-import { CanDoPicker, ConfidencePicker, sourceLabel, statementFor } from "../ui/rating";
+import { CanDoPicker, ConfidencePicker, statementFor } from "../ui/rating";
 import { useToast } from "../ui/toast";
+import { CheckinCard, EvidenceMark, evidenceOf, MarksLegend, SuggestionCard } from "./Evidence";
 import { badgeProgress, shortDate } from "./shared";
 
 type Levels = Record<number, number>;
@@ -71,18 +74,21 @@ export function ProfilePage() {
   const toast = useToast();
   const id = me!.employee_id;
   const data = useLoad(async () => {
-    const [skills, profile, mine, catalog, roadmap, roles] = await Promise.all([
+    const [skills, profile, mine, catalog, roadmap, roles, checkins, requests] = await Promise.all([
       api.get<{ skills: Skill[] }>("/skills"),
       api.get<Profile>(`/employees/${id}/profile`),
       api.get<{ badges: Badge[] }>(`/employees/${id}/badges`),
       api.get<{ badges: BadgeInfo[] }>("/badges"),
       api.get<Roadmap>(`/employees/${id}/roadmap`).catch(() => null),
       api.get<{ roles: RoleSummary[] }>("/roles").catch(() => ({ roles: [] as RoleSummary[] })),
+      api.get<{ checkins: Checkin[] }>(`/employees/${id}/checkins`).catch(() => ({ checkins: [] as Checkin[] })),
+      api.get<{ confirmations: Confirmation[] }>(`/employees/${id}/confirmations`)
+        .catch(() => ({ confirmations: [] as Confirmation[] })),
     ]);
     const target = roadmap?.target_role_id ?? profile.career_goal_role_id;
     const reqs = target ? await api.get<RoleRequirements>(`/roles/${target}/requirements`).catch(() => null) : null;
     return { skills: skills.skills, profile, mine: mine.badges, catalog: catalog.badges, roadmap, reqs,
-      role: roles.roles.find((r) => r.id === target) ?? null };
+      role: roles.roles.find((r) => r.id === target) ?? null, checkins: checkins.checkins, requests: requests.confirmations };
   }, [id]);
   const [draft, setDraft, clearDraft] = useDraft<EditDraft | null>("profile-skills-v2", null);
   const [editing, setEditing] = useState(draft !== null);
@@ -96,7 +102,20 @@ export function ProfilePage() {
   if (data.loading && !data.data) return <PageSkeleton />;
   if (!data.data) return <Page><PageHeader title="Your profile" /><ErrorState error={data.error} onRetry={data.reload} /></Page>;
 
-  const { skills, profile, mine, catalog, roadmap, reqs, role } = data.data;
+  const { skills, profile, mine, catalog, roadmap, reqs, role, checkins, requests } = data.data;
+  const pending = new Map(requests.filter((r) => r.status === "open").map((r) => [r.skill_id, r]));
+  // Self-rated levels with no confirmation or check yet, and no request already waiting.
+  const unconfirmed = profile.skills.filter((sk) => evidenceOf(sk).kind === "self" && !pending.has(sk.skill_id));
+
+  async function askManager(skillIds: number[]) {
+    try {
+      await api.post(`/employees/${id}/confirmations`, { skill_ids: skillIds });
+      toast(skillIds.length === 1 ? "Sent to your manager" : `Sent ${skillIds.length} skills to your manager`);
+      data.reload();
+    } catch (err) {
+      setError(toApiError(err));
+    }
+  }
   const have = new Map(profile.skills.map((s) => [s.skill_id, s]));
   const need = new Map((reqs?.required_skills ?? []).map((r) => [r.skill_id, r.min_proficiency]));
   const stored: Levels = Object.fromEntries(profile.skills.map((s) => [s.skill_id, s.proficiency]));
@@ -173,12 +192,21 @@ export function ProfilePage() {
                         {shown.map((s) => {
                           const p = have.get(s.id);
                           const req = need.get(s.id) ?? 0;
+                          const ev = p ? evidenceOf(p) : null;
+                          const waiting = pending.has(s.id);
                           return (
                             <li key={s.id} className="skill-view">
                               <span>{s.name}{req ? <span className="ui-card__meta"> · needs {req}</span> : null}</span>
                               <LevelMeter have={p?.proficiency ?? 0} need={req} label={s.name} />
-                              <span className="ui-card__meta skill-view__src">
-                                {p ? (p.source === "training" ? <Chip tone="success">From a course</Chip> : sourceLabel(p)) : "Not rated"}
+                              <span className="skill-view__src">
+                                {waiting ? <EvidenceMark kind="pending" label="Waiting for your manager" />
+                                  : ev ? <EvidenceMark kind={ev.kind} label={ev.label} /> : <span className="ui-card__meta">Not rated</span>}
+                              </span>
+                              <span className="skill-view__act">
+                                {ev?.kind === "self" && !waiting ? (
+                                  <Button size="sm" variant="ghost" onClick={() => void askManager([s.id])}
+                                    aria-label={`Ask your manager to confirm ${s.name}`}>Ask manager</Button>
+                                ) : null}
                               </span>
                             </li>
                           );
@@ -193,7 +221,23 @@ export function ProfilePage() {
           )}
         </Card>
 
-        <Card className="ui-span-4" label="Achievements">
+        <div className="ui-span-4 ui-stack">
+        {checkins.map((c) => <CheckinCard key={c.training_id} checkin={c} employeeId={id} onDone={data.reload} />)}
+        {requests.filter((r) => r.status === "suggested").map((r) => (
+          <SuggestionCard key={r.confirmation_id} request={r} employeeId={id} onDone={data.reload} />
+        ))}
+        {unconfirmed.length > 1 ? (
+          <Card label="Ask your manager to confirm">
+            <div className="ui-stack" style={{ gap: 10 }}>
+              <h2 className="ui-card__title">Ask your manager to confirm</h2>
+              <p className="ui-card__meta">Your manager can confirm levels they have seen in your work. {unconfirmed.length} skills are only self-rated.</p>
+              <div><Button size="sm" variant="secondary" onClick={() => void askManager(unconfirmed.map((u) => u.skill_id))}>
+                Ask to confirm {unconfirmed.length} skills
+              </Button></div>
+            </div>
+          </Card>
+        ) : null}
+        <Card label="Achievements">
           <div id="achievements">
             <CardHeader title="Achievements" meta={`${earned.size} of ${catalog.length}`} />
           </div>
@@ -215,6 +259,8 @@ export function ProfilePage() {
           </ul>
           {!roadmap?.items.length ? <ButtonLink to="/recommendations" size="sm" variant="secondary">Start a roadmap to earn badges</ButtonLink> : null}
         </Card>
+        <MarksLegend />
+        </div>
       </div>
     </Page>
   );

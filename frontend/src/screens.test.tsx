@@ -95,6 +95,35 @@ describe("manager review", () => {
   });
 });
 
+describe("skill confirmations", () => {
+  it("a manager confirms one level and suggests another", async () => {
+    tokenStore.set("tok");
+    const sent: unknown[] = [];
+    const request = (id: number, skill: string, level: number) => ({ confirmation_id: id, employee_id: 1, employee_name: "Ana Lopez",
+      skill_id: id, skill_name: skill, level, statement: `${skill} statement`, status: "open", suggested_level: null, note: null,
+      created_at: "2026-11-08T10:00:00Z", resolved_at: null });
+    serve({
+      "/me": { body: MANAGER },
+      "/escalations": { body: { page: 1, page_size: 20, total: 0, items: [] } },
+      "/confirmations": { body: { confirmations: [request(1, "SQL", 3), request(2, "Excel", 4)] } },
+      "PUT /confirmations/1": (init) => { sent.push(JSON.parse(String(init!.body))); return { body: {} }; },
+      "PUT /confirmations/2": (init) => { sent.push(JSON.parse(String(init!.body))); return { body: {} }; },
+    });
+    const { container } = renderAt("/reviews");
+    const queue = within(await screen.findByRole("region", { name: "Skill levels to confirm" }));
+    expect(await queue.findByText("Ana Lopez: SQL level 3")).toBeInTheDocument();
+    await noViolations(container);
+    await userEvent.click(queue.getByRole("button", { name: "Confirm SQL level 3 for Ana Lopez" }));
+    const excel = queue.getByText("Ana Lopez: Excel level 4").closest("li")!;
+    await userEvent.click(within(excel).getByRole("button", { name: "Suggest another level" }));
+    await userEvent.selectOptions(within(excel).getByRole("combobox", { name: "Level you have seen" }), "3");
+    await userEvent.type(within(excel).getByRole("textbox", { name: "Note (optional)" }), "Seen it with help");
+    await userEvent.click(within(excel).getByRole("button", { name: "Send suggestion" }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent).toEqual([{ decision: "confirm" }, { decision: "suggest", level: 3, note: "Seen it with help" }]);
+  });
+});
+
 describe("admin", () => {
   it("shows prompt versions and the audit chart, and rejects non-CSV files", async () => {
     tokenStore.set("tok");

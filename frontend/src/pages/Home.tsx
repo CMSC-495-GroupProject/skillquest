@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
-import type { Badge, BadgeInfo, Profile, Roadmap, RoleRequirements, RoleSummary, Skill, TrainingSummary } from "../api/types";
+import type {
+  Badge, BadgeInfo, Checkin, Profile, Roadmap, RoleRequirements, RoleSummary, Skill, TrainingSummary,
+} from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useLoad } from "../hooks";
 import {
@@ -9,6 +11,7 @@ import {
   PageSkeleton, ProgressBar, ProgressRing, StatusDot, Tabs,
 } from "../ui/components";
 import { IconAward, IconChevronRight, IconClock, IconCompass, IconFlag } from "../ui/icons";
+import { CheckinCard } from "./Evidence";
 import {
   areaIcon, areaOf, badgeProgress, dateLabel, firstName, greeting, hoursBehind, MILESTONES, readyDate, shortDate, STATUS_TEXT,
   useProgress,
@@ -23,13 +26,14 @@ export default function Home() {
   const { me } = useAuth();
   const id = me!.employee_id;
   const data = useLoad(async () => {
-    const [roadmap, roles, badges, catalog, training, skills] = await Promise.all([
+    const [roadmap, roles, badges, catalog, training, skills, checkins] = await Promise.all([
       api.get<Roadmap>(`/employees/${id}/roadmap`),
       api.get<{ roles: RoleSummary[] }>("/roles"),
       api.get<{ badges: Badge[] }>(`/employees/${id}/badges`),
       api.get<{ badges: BadgeInfo[] }>("/badges"),
       api.get<{ training: TrainingSummary[] }>("/training").catch(() => ({ training: [] as TrainingSummary[] })),
       api.get<{ skills: Skill[] }>("/skills").catch(() => ({ skills: [] as Skill[] })),
+      api.get<{ checkins: Checkin[] }>(`/employees/${id}/checkins`).catch(() => ({ checkins: [] as Checkin[] })),
     ]);
     // Gaps come from the current profile, so they shrink as soon as a course raises a skill.
     const target = roadmap.target_role_id ?? me!.career_goal_role_id;
@@ -40,7 +44,7 @@ export default function Home() {
       ])
       : [null, null];
     return { roadmap, roles: roles.roles, badges: badges.badges, catalog: catalog.badges, training: training.training,
-      skills: skills.skills, profile, reqs };
+      skills: skills.skills, profile, reqs, checkins: checkins.checkins };
   }, [id]);
   const progress = useProgress(id, data.reload);
   const [tab, setTab] = useState<"todo" | "done">("todo");
@@ -52,7 +56,7 @@ export default function Home() {
   if (data.loading && !data.data) return <PageSkeleton />;
   if (!data.data) return <Page><PageHeader eyebrow={eyebrow} title={hello} /><ErrorState error={data.error} onRetry={data.reload} /></Page>;
 
-  const { roadmap, roles, badges, catalog, training, skills, profile, reqs } = data.data;
+  const { roadmap, roles, badges, catalog, training, skills, profile, reqs, checkins } = data.data;
   const role = roles.find((r) => r.id === roadmap.target_role_id);
   const items = roadmap.items;
 
@@ -122,6 +126,7 @@ export default function Home() {
       } />
 
       <ErrorNotice error={progress.error} />
+      {checkins[0] ? <CheckinCard checkin={checkins[0]} employeeId={id} onDone={data.reload} /> : null}
       {behind ? (
         <Notice>You are about {behind} hours behind your pace of {pace} hours a week. Pick up where you left off, or
           {" "}<Link to="/roadmap">change your pace</Link>.</Notice>

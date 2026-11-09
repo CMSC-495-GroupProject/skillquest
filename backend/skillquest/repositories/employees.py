@@ -25,8 +25,9 @@ class EmployeeRepository(Repository[EmployeeProfile]):
 
     def skills_with_names(self, employee_id: int) -> list[dict]:
         rows = self.conn.execute(
-            "SELECT es.skill_id, s.name, s.category, es.proficiency, es.source, es.confidence FROM employee_skills es "
-            "JOIN skills s ON s.id = es.skill_id "
+            "SELECT es.skill_id, s.name, s.category, es.proficiency, es.source, es.confidence, es.confirmed_at, "
+            "es.checked_at, m.name AS confirmed_by FROM employee_skills es JOIN skills s ON s.id = es.skill_id "
+            "LEFT JOIN employees m ON m.id = es.confirmed_by "
             "WHERE es.employee_id = ? ORDER BY s.name", (employee_id,))
         return [dict(r) for r in rows]
 
@@ -52,6 +53,9 @@ class EmployeeRepository(Repository[EmployeeProfile]):
             "VALUES (?, ?, ?, ?, ?) "
             "ON CONFLICT (employee_id, skill_id) DO UPDATE SET "
             "source = CASE WHEN proficiency = excluded.proficiency THEN source ELSE excluded.source END, "
+            "confirmed_by = CASE WHEN proficiency = excluded.proficiency THEN confirmed_by END, "
+            "confirmed_at = CASE WHEN proficiency = excluded.proficiency THEN confirmed_at END, "
+            "checked_at = CASE WHEN proficiency = excluded.proficiency THEN checked_at END, "
             "confidence = CASE WHEN proficiency = excluded.proficiency "
             "THEN COALESCE(excluded.confidence, confidence) ELSE excluded.confidence END, "
             "updated_at = CASE WHEN proficiency = excluded.proficiency THEN updated_at "
@@ -62,17 +66,33 @@ class EmployeeRepository(Repository[EmployeeProfile]):
     def upsert_skill(self, employee_id: int, skill_id: int, proficiency: int, source: str) -> None:
         self.conn.execute(
             "INSERT INTO employee_skills (employee_id, skill_id, proficiency, source) VALUES (?, ?, ?, ?) "
-            "ON CONFLICT (employee_id, skill_id) DO UPDATE SET proficiency = excluded.proficiency, "
-            "source = excluded.source, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+            "ON CONFLICT (employee_id, skill_id) DO UPDATE SET "
+            "confirmed_by = CASE WHEN proficiency = excluded.proficiency THEN confirmed_by END, "
+            "confirmed_at = CASE WHEN proficiency = excluded.proficiency THEN confirmed_at END, "
+            "checked_at = CASE WHEN proficiency = excluded.proficiency THEN checked_at END, "
+            "proficiency = excluded.proficiency, source = excluded.source, "
+            "updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
             (employee_id, skill_id, proficiency, source))
 
     def raise_skill(self, employee_id: int, skill_id: int, level: int) -> None:
-        """Completing training lifts a skill to the course level, never lowers it."""
+        """A confirmed course check-in lifts a skill to the course level; it never lowers one."""
         self.conn.execute(
             "INSERT INTO employee_skills (employee_id, skill_id, proficiency, source) VALUES (?, ?, ?, 'training') "
-            "ON CONFLICT (employee_id, skill_id) DO UPDATE SET proficiency = MAX(proficiency, excluded.proficiency), "
-            "source = 'training', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+            "ON CONFLICT (employee_id, skill_id) DO UPDATE SET "
+            "confirmed_by = NULL, confirmed_at = NULL, checked_at = NULL, "
+            "proficiency = MAX(proficiency, excluded.proficiency), "
+            "source = 'training', updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') "
+            "WHERE excluded.proficiency > proficiency",
             (employee_id, skill_id, level))
+
+    def level(self, employee_id: int, skill_id: int) -> int:
+        row = self.conn.execute("SELECT proficiency FROM employee_skills WHERE employee_id = ? AND skill_id = ?",
+                                (employee_id, skill_id)).fetchone()
+        return row["proficiency"] if row else 0
+
+    def confirm_skill(self, employee_id: int, skill_id: int, by: int) -> None:
+        self.conn.execute("UPDATE employee_skills SET confirmed_by = ?, confirmed_at = strftime('%Y-%m-%dT%H:%M:%SZ', "
+                          "'now') WHERE employee_id = ? AND skill_id = ?", (by, employee_id, skill_id))
 
     def mark_assessed(self, employee_id: int) -> None:
         self.conn.execute("UPDATE employees SET assessed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?",

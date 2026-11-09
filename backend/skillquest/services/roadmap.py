@@ -7,6 +7,7 @@ from skillquest.domain import Badge, ProgressResult, Roadmap, RoadmapItem
 from skillquest.errors import ConflictError, NotFoundError
 from skillquest.repositories.catalog import TrainingRepository
 from skillquest.repositories.employees import EmployeeRepository
+from skillquest.repositories.evidence import CheckinRepository
 from skillquest.repositories.progress import BadgeRepository, RoadmapRepository
 from skillquest.repositories.recommendations import RecommendationRepository
 
@@ -56,9 +57,10 @@ class RoadmapService:
             if item.status != status:
                 self.roadmap.set_status(employee_id, training_id, status)
                 if status == "completed":
+                    # The employee confirms what they learned before any level goes up (services.evidence).
                     course = TrainingRepository(self.conn).get(training_id)
-                    for skill_id, raises_to in course.skills:
-                        self.employees.raise_skill(employee_id, skill_id, raises_to)
+                    CheckinRepository(self.conn).add(employee_id, training_id, [
+                        (s, to) for s, to in course.skills if to > self.employees.level(employee_id, s)])
             updated = self.build_roadmap(employee_id)
             earned = self._award(employee_id, updated)
         return ProgressResult(updated.progress_pct, tuple(earned))

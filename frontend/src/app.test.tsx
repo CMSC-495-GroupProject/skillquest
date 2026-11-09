@@ -305,7 +305,8 @@ describe("employee screens", () => {
       { id: 5, name: "SQL", category: "Data", levels: ["s1", "s2", "s3", "s4", "s5"] },
       { id: 7, name: "Statistics", category: "Data", levels: ["t1", "t2", "t3", "t4", "t5"] }] } }));
     renderApp("/profile");
-    expect(await screen.findByText("Self-rated")).toBeInTheDocument();
+    const skillsCard = within(await screen.findByRole("region", { name: "Skills" }));
+    expect(await skillsCard.findByText("Self-rated")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Edit skills/ }));
     expect(screen.getByText("Beginner: t1")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Change Statistics" }));
@@ -315,6 +316,43 @@ describe("employee screens", () => {
     const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
     expect(JSON.parse(String(put[1]!.body))).toEqual({ skills: [
       { skill_id: 5, proficiency: 3 }, { skill_id: 7, proficiency: 2, confidence: "fair" }] });
+  });
+});
+
+describe("skill evidence", () => {
+  it("shows where levels came from, answers a course check-in and asks the manager to confirm", async () => {
+    tokenStore.set("tok");
+    const fetchMock = mockFetch(employeeApi({
+      "/employees/1/profile": { id: 1, name: "Ana Lopez", career_goal_role_id: 2, assessed_at: "2026-11-08", pace_hours: 4, skills: [
+        { skill_id: 5, name: "SQL", category: "Data", proficiency: 3, source: "assessment", confidence: "fair",
+          confirmed_by: "Morgan Reyes", confirmed_at: "2026-11-09T10:00:00Z", checked_at: null },
+        { skill_id: 7, name: "Statistics", category: "Data", proficiency: 1, source: "assessment", confidence: "guess",
+          confirmed_by: null, confirmed_at: null, checked_at: null }] },
+      "/employees/1/checkins": { checkins: [{ training_id: 3, title: "Statistics for Analysts", skills: [
+        { skill_id: 7, name: "Statistics", current: 1, level: 3, statement: "I choose and run the right test." }] }] },
+      "/employees/1/checkins/3": { id: 1 },
+      "/employees/1/confirmations": { confirmations: [{ confirmation_id: 4, employee_id: 1, employee_name: "Ana Lopez",
+        skill_id: 9, skill_name: "Negotiation", level: 2, statement: null, status: "suggested", suggested_level: 1,
+        note: "Not yet seen it", created_at: "2026-11-08T10:00:00Z", resolved_at: "2026-11-09T10:00:00Z" }] },
+    }));
+    renderApp("/profile");
+    const skills = within(await screen.findByRole("region", { name: "Skills" }));
+    expect(skills.getByText("Confirmed by Morgan Reyes")).toBeInTheDocument();
+    expect(skills.getByText("Self-rated, guessing")).toBeInTheDocument();
+    expect(screen.getByText("Negotiation: level 1 suggested")).toBeInTheDocument();
+
+    await userEvent.click(skills.getByRole("button", { name: "Ask your manager to confirm Statistics" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) =>
+      String(url).endsWith("/confirmations") && init?.method === "POST")).toBe(true));
+    const ask = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith("/confirmations") && init?.method === "POST")!;
+    expect(ask[1]!.body).toBe(JSON.stringify({ skill_ids: [7] }));
+
+    const checkin = within(screen.getByRole("region", { name: "Check-in for Statistics for Analysts" }));
+    expect(checkin.getByText("I choose and run the right test.")).toBeInTheDocument();
+    await userEvent.click(checkin.getByRole("button", { name: "Yes, raise Statistics" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/checkins/3"))).toBe(true));
+    const yes = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/checkins/3"))!;
+    expect(yes[1]!.body).toBe(JSON.stringify({ answer: "yes" }));
   });
 });
 
