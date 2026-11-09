@@ -90,6 +90,15 @@ class EscalateBody(StrictModel):
         return _clean_text(v)
 
 
+class CheckAnswer(StrictModel):
+    question_id: PositiveId
+    choice: Annotated[int, Field(ge=0, le=3)]
+
+
+class QuickCheckBody(StrictModel):
+    answers: Annotated[list[CheckAnswer], Field(min_length=3, max_length=3)]
+
+
 class CheckinBody(StrictModel):
     answer: Literal["yes", "not_yet"]
 

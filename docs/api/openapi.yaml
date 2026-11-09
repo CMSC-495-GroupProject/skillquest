@@ -718,6 +718,90 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /employees/{employee_id}/quick-checks/{skill_id}:
+    parameters:
+      - $ref: '#/components/parameters/EmployeeId'
+      - name: skill_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags: [Skill evidence]
+      operationId: getQuickCheck
+      summary: Questions for an optional quick check
+      description: >-
+        Three questions, one each just below, at and just above the employee's current level
+        (kept within 1 to 5). The answers are never sent. Only the employee may call it. A skill
+        that is not rated returns 400; a skill without questions returns 404.
+      responses:
+        '200':
+          description: The questions.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickCheck'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      tags: [Skill evidence]
+      operationId: submitQuickCheck
+      summary: Submit a quick check
+      description: >-
+        matched or higher (every question at or below the level right) marks the level as checked;
+        higher means the question above was right too. lower changes nothing and suggests the
+        shortest course that teaches the level. A check never changes the level itself. Only the
+        outcome is stored, never the answers. Each question must be answered exactly once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuickCheckRequest'
+            example:
+              answers:
+                - question_id: 12
+                  choice: 1
+                - question_id: 13
+                  choice: 3
+                - question_id: 14
+                  choice: 0
+      responses:
+        '200':
+          description: The outcome.
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickCheckResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /employees/{employee_id}/role-matches:
     get:
       tags: [Employees]
@@ -2094,7 +2178,7 @@ components:
           description: When the self-assessment was submitted, or null if it has not been.
     Skill:
       type: object
-      required: [id, name, category, levels]
+      required: [id, name, category, levels, quick_check]
       properties:
         id:
           type: integer
@@ -2111,6 +2195,9 @@ components:
           items:
             type: string
             maxLength: 200
+        quick_check:
+          type: boolean
+          description: True when the skill has an optional quick check.
     SkillList:
       type: object
       required: [skills]
@@ -2506,6 +2593,91 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RoadmapItem'
+    QuickCheck:
+      type: object
+      required: [skill_id, name, claimed_level, questions]
+      properties:
+        skill_id:
+          type: integer
+        name:
+          type: string
+        claimed_level:
+          type: integer
+        questions:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            type: object
+            required: [question_id, level, prompt, snippet, options, code]
+            properties:
+              question_id:
+                type: integer
+              level:
+                type: integer
+              prompt:
+                type: string
+              snippet:
+                type: [string, 'null']
+                description: Code shown with the question, if any.
+              options:
+                type: array
+                minItems: 4
+                maxItems: 4
+                items:
+                  type: string
+              code:
+                type: boolean
+                description: True when the options are code.
+    QuickCheckRequest:
+      type: object
+      additionalProperties: false
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            type: object
+            additionalProperties: false
+            required: [question_id, choice]
+            properties:
+              question_id:
+                type: integer
+                minimum: 1
+              choice:
+                type: integer
+                minimum: 0
+                maximum: 3
+    QuickCheckResult:
+      type: object
+      required: [skill_id, claimed_level, result, correct, total, course]
+      properties:
+        skill_id:
+          type: integer
+        claimed_level:
+          type: integer
+        result:
+          type: string
+          enum: [matched, higher, lower]
+        correct:
+          type: integer
+        total:
+          type: integer
+        course:
+          description: For lower, the shortest course that teaches the level; otherwise null.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [training_id, title, hours]
+              properties:
+                training_id:
+                  type: integer
+                title:
+                  type: string
+                hours:
+                  type: integer
     CheckinList:
       type: object
       required: [checkins]

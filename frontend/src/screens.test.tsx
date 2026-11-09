@@ -124,6 +124,36 @@ describe("skill confirmations", () => {
   });
 });
 
+describe("quick check", () => {
+  it("asks three questions one at a time and shows the result without changing the level", async () => {
+    tokenStore.set("tok");
+    let sent: unknown = null;
+    const question = (id: number, level: number) => ({ question_id: id, level, prompt: `Level ${level} question?`,
+      snippet: level === 3 ? "SELECT 1;" : null, options: ["A", "B", "C", "D"], code: false });
+    serve({
+      "/me": { body: { employee_id: 1, name: "Ana Lopez", role: "employee", career_goal_role_id: 2, assessed_at: "2026-11-08" } },
+      "GET /employees/1/quick-checks/5": { body: { skill_id: 5, name: "SQL", claimed_level: 3,
+        questions: [question(11, 2), question(12, 3), question(13, 4)] } },
+      "POST /employees/1/quick-checks/5": (init) => {
+        sent = JSON.parse(String(init!.body));
+        return { body: { skill_id: 5, claimed_level: 3, result: "lower", correct: 1, total: 3,
+          course: { training_id: 2, title: "Intermediate SQL and Joins", hours: 10 } } };
+      },
+    });
+    const { container } = renderAt("/quick-check/5");
+    expect(await screen.findByRole("heading", { name: /^Quick check: SQL\./, level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("One each at levels 2, 3 and 4")).toBeInTheDocument();
+    await noViolations(container);
+    for (const pick of ["B", "D", "A"]) {
+      await userEvent.click(screen.getByRole("radio", { name: pick }));
+      await userEvent.click(screen.getByRole("button", { name: /Next question|See my result/ }));
+    }
+    expect(await screen.findByText(/point a little lower than level 3/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Intermediate SQL and Joins" })).toHaveAttribute("href", "/catalog?course=2");
+    expect(sent).toEqual({ answers: [{ question_id: 11, choice: 1 }, { question_id: 12, choice: 3 }, { question_id: 13, choice: 0 }] });
+  });
+});
+
 describe("admin", () => {
   it("shows prompt versions and the audit chart, and rejects non-CSV files", async () => {
     tokenStore.set("tok");

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type {
   Badge, BadgeInfo, Checkin, Confidence, Confirmation, Profile, Roadmap, RoleRequirements, RoleSummary, Skill,
@@ -203,6 +204,10 @@ export function ProfilePage() {
                                   : ev ? <EvidenceMark kind={ev.kind} label={ev.label} /> : <span className="ui-card__meta">Not rated</span>}
                               </span>
                               <span className="skill-view__act">
+                                {(ev?.kind === "self" || ev?.kind === "import") && s.quick_check ? (
+                                  <Link className="ui-btn ui-btn--ghost ui-btn--sm" to={`/quick-check/${s.id}`}
+                                    aria-label={`Quick check for ${s.name}`}>Quick check</Link>
+                                ) : null}
                                 {ev?.kind === "self" && !waiting ? (
                                   <Button size="sm" variant="ghost" onClick={() => void askManager([s.id])}
                                     aria-label={`Ask your manager to confirm ${s.name}`}>Ask manager</Button>

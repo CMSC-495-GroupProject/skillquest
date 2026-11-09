@@ -1,4 +1,5 @@
 """Synthetic seed data. A fixed random seed makes every run identical. No real people or company data."""
+import json
 import random
 import sqlite3
 
@@ -6,6 +7,7 @@ from werkzeug.security import generate_password_hash
 
 from skillquest.db import transaction
 from skillquest.seed_levels import LEVEL_STATEMENTS
+from skillquest.seed_questions import QUESTIONS
 
 SEED = 495
 DEMO_PASSWORD = "SkillQuest495!"  # local demo accounts only; documented in README
@@ -126,7 +128,9 @@ PROMPT_V1 = (
 def run(conn: sqlite3.Connection, employees: int = 500, load_users: int = 0) -> dict[str, int]:
     rnd = random.Random(SEED)
     with transaction(conn):
-        for table in ("ranking_cache", "audit_log", "feedback_events", "escalations", "employee_badges",
+        for table in ("check_results", "check_questions", "skill_confirmations", "skill_checkins",
+                      "recommendation_skips", "ranking_cache", "audit_log", "feedback_events", "escalations",
+                      "employee_badges",
                       "roadmap_items", "recommendation_items", "recommendations", "employee_skills", "employees",
                       "training_skills", "training_items", "role_requirements", "roles", "skill_levels", "skills",
                       "badges", "prompt_versions", "login_failures"):
@@ -137,6 +141,11 @@ def run(conn: sqlite3.Connection, employees: int = 500, load_users: int = 0) -> 
             skill_id[name] = i
             conn.executemany("INSERT INTO skill_levels (skill_id, level, statement) VALUES (?, ?, ?)",
                              [(i, n, text) for n, text in enumerate(LEVEL_STATEMENTS[name], start=1)])
+            conn.executemany(
+                "INSERT INTO check_questions (skill_id, level, prompt, snippet, options_json, answer, code) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [(i, n, q, snippet, json.dumps(options), answer, int(code))
+                 for n, (q, snippet, options, answer, code) in enumerate(QUESTIONS.get(name, ()), start=1)])
 
         role_ids = _roles(conn, rnd, skill_id)
         _courses(conn, skill_id)

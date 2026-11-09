@@ -21,8 +21,10 @@ class SkillRepository(Repository[sqlite3.Row]):
         levels: dict[int, list[str]] = {}
         for r in self.conn.execute("SELECT skill_id, statement FROM skill_levels ORDER BY skill_id, level"):
             levels.setdefault(r["skill_id"], []).append(r["statement"])
-        rows = self.conn.execute("SELECT id, name, category FROM skills ORDER BY category, name")
-        return [{**dict(r), "levels": levels.get(r["id"], [])} for r in rows]
+        rows = self.conn.execute("SELECT id, name, category, EXISTS (SELECT 1 FROM check_questions q "
+                                 "WHERE q.skill_id = skills.id) AS quick_check FROM skills ORDER BY category, name")
+        return [{"id": r["id"], "name": r["name"], "category": r["category"], "levels": levels.get(r["id"], []),
+                 "quick_check": bool(r["quick_check"])} for r in rows]
 
 
 class RoleRepository(Repository[sqlite3.Row]):

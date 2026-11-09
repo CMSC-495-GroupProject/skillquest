@@ -787,7 +787,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-si
 .mark--import { background: var(--sq-fill-2); color: var(--sq-text-2); }
 .mark--self { background: transparent; color: var(--sq-text-2); border: 1px dashed var(--sq-need); }
 .mark--pending { background: var(--sq-warning-bg); color: var(--sq-warning); }
-.skill-view { grid-template-columns: minmax(0, 1fr) 110px minmax(150px, 230px) 112px; }
+.skill-view { grid-template-columns: minmax(0, 1fr) 110px minmax(150px, 230px) minmax(112px, auto); }
 .skill-view__src { justify-self: start; min-width: 0; }
 .skill-view__act { justify-self: end; }
 @media (max-width: 700px) { .skill-view { grid-template-columns: minmax(0, 1fr) 110px; } .skill-view__src, .skill-view__act { grid-column: span 1; } }
@@ -797,3 +797,18 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-si
 .confirm-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 12px 0; }
 .confirm-row__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 320px; }
 .confirm-row__suggest { display: flex; flex-direction: column; gap: 10px; flex: 1 1 320px; }
+
+/* ---------- quick check ---------- */
+.qc-progress { display: flex; gap: 6px; }
+.qc-progress i { display: block; flex: 1; height: 6px; border-radius: 999px; background: var(--sq-track); }
+.qc-progress i.is-on { background: var(--sq-ink); }
+.qc-prompt { margin: 0; font-size: 19px; line-height: 1.35; font-weight: 600; }
+.qc-code { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.55;
+  white-space: pre-wrap; padding: 12px 14px; border-radius: 12px; background: var(--sq-fill); color: var(--sq-ink); }
+.qc-code--inline { padding: 0; background: transparent; }
+.qc-facts { margin: 8px 0 12px; display: flex; flex-direction: column; }
+.qc-facts > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--sq-border-soft); font-size: 14px; }
+.qc-facts > div:first-child { border-top: 0; }
+.qc-facts dt { color: var(--sq-text-2); }
+.qc-facts dd { margin: 0; text-align: right; }
+.skill-view__act { display: inline-flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end; }
