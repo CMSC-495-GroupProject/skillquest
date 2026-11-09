@@ -251,19 +251,59 @@ describe("employee screens", () => {
     expect(screen.getAllByText("1/2")).toHaveLength(2); // role needs met, badges earned
   });
 
-  it("assessment walks through skill areas and keeps answers between steps", async () => {
+  it("asks for the goal first, then rates only that role's skills with can-do statements", async () => {
+    sessionStorage.clear();
     tokenStore.set("tok");
-    mockFetch(employeeApi({ "/skills": { skills: [
-      { id: 5, name: "SQL", category: "Data" }, { id: 9, name: "Negotiation", category: "Business" },
-    ] } }));
+    const levels = (name: string) => [1, 2, 3, 4, 5].map((n) => `${name} statement ${n}.`);
+    const fetchMock = mockFetch(employeeApi({
+      "/skills": { skills: [
+        { id: 5, name: "SQL", category: "Data", levels: levels("SQL") },
+        { id: 7, name: "Statistics", category: "Data", levels: levels("Statistics") },
+        { id: 9, name: "Negotiation", category: "Business", levels: levels("Negotiation") }] },
+      "/employees/1/career-goal": { id: 1 },
+      "/employees/1/assessment": { id: 1 },
+    }));
     renderApp("/assessment");
-    expect(await screen.findByText("Step 1 of 3")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "3: Intermediate" }));
-    await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByText("Step 2 of 3")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Review answers" }));
-    expect(screen.getByRole("img", { name: "SQL: level 3 of 5" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save my assessment" })).toBeEnabled();
+    expect(await screen.findByRole("heading", { name: /^Where do you want to go next\?/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Rate my skills/ }));
+
+    // Only the two skills Data Analyst needs; levels already on the profile are selected.
+    expect(await screen.findByRole("heading", { name: "SQL", level: 2 })).toBeInTheDocument();
+    const rail = within(screen.getByRole("navigation", { name: "Skills to rate" }));
+    expect(rail.getAllByRole("button")).toHaveLength(2);
+    expect(rail.queryByText("Negotiation")).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Level 3 · Intermediate SQL statement 3/ })).toBeChecked();
+    expect(screen.queryByRole("img", { name: /needs/ })).not.toBeInTheDocument(); // the role's level stays hidden while rating
+    await userEvent.click(screen.getByRole("button", { name: /Next skill/ }));
+    await userEvent.click(screen.getByRole("radio", { name: /Statistics statement 2/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Guessing" }));
+    await userEvent.click(screen.getByRole("button", { name: /Finish/ }));
+
+    expect(screen.getByRole("img", { name: "Statistics: level 2 of 5, needs 3" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Save and see my path/ }));
+    expect(await screen.findByRole("heading", { name: /learning path/i, level: 1 })).toBeInTheDocument();
+    const post = fetchMock.mock.calls.find(([url, init]) => String(url).endsWith("/assessment") && init?.method === "POST")!;
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ answers: [
+      { skill_id: 5, proficiency: 3, confidence: "fair" }, { skill_id: 7, proficiency: 2, confidence: "guess" }] });
+  });
+
+  it("profile edits a skill by choosing a statement and keeps the others' labels", async () => {
+    sessionStorage.clear();
+    tokenStore.set("tok");
+    const fetchMock = mockFetch(employeeApi({ "/skills": { skills: [
+      { id: 5, name: "SQL", category: "Data", levels: ["s1", "s2", "s3", "s4", "s5"] },
+      { id: 7, name: "Statistics", category: "Data", levels: ["t1", "t2", "t3", "t4", "t5"] }] } }));
+    renderApp("/profile");
+    expect(await screen.findByText("Self-rated")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Edit skills/ }));
+    expect(screen.getByText("Beginner: t1")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Change Statistics" }));
+    await userEvent.click(screen.getByRole("radio", { name: /Level 2 · Basic t2/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save skills" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true));
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
+    expect(JSON.parse(String(put[1]!.body))).toEqual({ skills: [
+      { skill_id: 5, proficiency: 3 }, { skill_id: 7, proficiency: 2, confidence: "fair" }] });
   });
 });
 

@@ -19,7 +19,8 @@ def test_health(client):
 
 def test_migrations_are_idempotent(settings):
     conn = db.connect(settings.database)
-    assert db.migrate(conn) == ["001_initial.sql"]
+    applied = db.migrate(conn)
+    assert applied[:2] == ["001_initial.sql", "002_assessment.sql"] and applied == sorted(applied)
     assert db.migrate(conn) == []
 
 

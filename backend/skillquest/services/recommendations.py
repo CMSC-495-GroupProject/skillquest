@@ -55,7 +55,7 @@ class RecommendationService:
         reqs = RoleRepository(self.conn).requirements(role_id)
         if reqs is None:
             raise NotFoundError("Role not found.", field="target_role_id")
-        if not profile.skills:
+        if not profile.skills and not profile.assessed_at:
             raise ConflictError("Complete the self-assessment first.")
         result = self.recommend_for_profile(profile, reqs)
         if persist:

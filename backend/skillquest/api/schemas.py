@@ -9,6 +9,7 @@ from skillquest.errors import StrictModel
 
 PositiveId = Annotated[int, Field(gt=0)]
 Level = Annotated[int, Field(ge=1, le=5)]
+Confidence = Literal["guess", "fair", "sure"]
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -27,9 +28,14 @@ class LoginBody(StrictModel):
 class SkillItem(StrictModel):
     skill_id: PositiveId
     proficiency: Level
+    confidence: Confidence | None = None
 
     def rating(self) -> SkillRating:
-        return SkillRating(self.skill_id, self.proficiency)
+        return SkillRating(self.skill_id, self.proficiency, self.confidence)
+
+
+class AssessmentItem(SkillItem):
+    proficiency: Annotated[int, Field(ge=0, le=5)]  # 0 = not yet
 
 
 class SkillsBody(StrictModel):
@@ -37,7 +43,7 @@ class SkillsBody(StrictModel):
 
 
 class AssessmentBody(StrictModel):
-    answers: Annotated[list[SkillItem], Field(min_length=1, max_length=30)]
+    answers: Annotated[list[AssessmentItem], Field(min_length=1, max_length=30)]
 
 
 class CareerGoalBody(StrictModel):

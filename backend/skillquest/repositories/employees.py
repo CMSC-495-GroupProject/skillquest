@@ -25,7 +25,7 @@ class EmployeeRepository(Repository[EmployeeProfile]):
 
     def skills_with_names(self, employee_id: int) -> list[dict]:
         rows = self.conn.execute(
-            "SELECT es.skill_id, s.name, s.category, es.proficiency, es.source FROM employee_skills es "
+            "SELECT es.skill_id, s.name, s.category, es.proficiency, es.source, es.confidence FROM employee_skills es "
             "JOIN skills s ON s.id = es.skill_id "
             "WHERE es.employee_id = ? ORDER BY s.name", (employee_id,))
         return [dict(r) for r in rows]
@@ -35,6 +35,29 @@ class EmployeeRepository(Repository[EmployeeProfile]):
         self.conn.executemany(
             "INSERT INTO employee_skills (employee_id, skill_id, proficiency, source) VALUES (?, ?, ?, ?)",
             [(employee_id, s.skill_id, s.proficiency, source) for s in skills])
+
+    def save_skills(self, employee_id: int, skills: list[SkillRating], source: str, remove_missing: bool) -> None:
+        """Upserts ratings; level 0 removes a skill. An unchanged level keeps where it came from, so editing one skill
+        does not relabel the others. remove_missing drops skills that are not in the list."""
+        keep = [s for s in skills if s.proficiency > 0]
+        if remove_missing:
+            ids = [s.skill_id for s in keep]
+            self.conn.execute(f"DELETE FROM employee_skills WHERE employee_id = ? "  # noqa: S608
+                              f"AND skill_id NOT IN ({','.join('?' * len(ids)) or 'NULL'})", (employee_id, *ids))
+        self.conn.executemany("DELETE FROM employee_skills WHERE employee_id = ? AND skill_id = ?",
+                              [(employee_id, s.skill_id) for s in skills if s.proficiency == 0])
+        # SQLite evaluates every SET expression against the old row, so `proficiency` below is the stored level.
+        self.conn.executemany(
+            "INSERT INTO employee_skills (employee_id, skill_id, proficiency, source, confidence) "
+            "VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT (employee_id, skill_id) DO UPDATE SET "
+            "source = CASE WHEN proficiency = excluded.proficiency THEN source ELSE excluded.source END, "
+            "confidence = CASE WHEN proficiency = excluded.proficiency "
+            "THEN COALESCE(excluded.confidence, confidence) ELSE excluded.confidence END, "
+            "updated_at = CASE WHEN proficiency = excluded.proficiency THEN updated_at "
+            "ELSE strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END, "
+            "proficiency = excluded.proficiency",
+            [(employee_id, s.skill_id, s.proficiency, source, s.confidence) for s in keep])
 
     def upsert_skill(self, employee_id: int, skill_id: int, proficiency: int, source: str) -> None:
         self.conn.execute(

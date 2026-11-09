@@ -4,12 +4,14 @@ from typing import Literal
 
 Source = Literal["model", "rule_based", "reviewer"]
 RoadmapStatus = Literal["not_started", "in_progress", "completed"]
+Confidence = Literal["guess", "fair", "sure"]
 
 
 @dataclass(frozen=True)
 class SkillRating:
     skill_id: int
     proficiency: int
+    confidence: Confidence | None = None
 
 
 @dataclass(frozen=True)
