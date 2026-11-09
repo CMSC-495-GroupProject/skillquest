@@ -757,3 +757,24 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-si
 .path-course__skip { white-space: nowrap; font-size: 13px; font-weight: 600; padding: 6px 4px; }
 .path-ready { margin: 2px 0; font-size: 34px; font-weight: 650; letter-spacing: -1.2px; line-height: 1.1; }
 .road-track__pace { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--sq-border-soft); }
+
+/* ---------- roles that fit you ---------- */
+.match-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); gap: 16px; }
+.match-grid > li { display: flex; }
+.match-card { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+.match-card__title { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.4px; }
+.match-tag { align-self: flex-start; font-size: 12px; font-weight: 600; line-height: 16px; padding: 3px 0; color: var(--sq-text-2); }
+.match-tag.is-goal { padding: 3px 9px; border-radius: 999px; background: var(--sq-info-bg); color: var(--sq-info); }
+.match-card__hours { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.match-card__hours .ui-num { font-size: 26px; font-weight: 650; letter-spacing: -0.6px; line-height: 1.1; }
+.match-card__met { font-size: 13px; }
+.match-dots { display: flex; gap: 4px; }
+.match-dots i { display: block; width: 22px; height: 6px; border-radius: 999px; background: var(--sq-track); }
+.match-dots i.is-on { background: var(--sq-ink); }
+.match-card__toward { margin: auto 0 0; display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--sq-success); }
+.match-card__foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--sq-border-soft); }
+.match-compare { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 13px; font-weight: 600; color: var(--sq-text-2); cursor: pointer; }
+.match-compare input { width: 18px; height: 18px; margin: 0; accent-color: var(--sq-ink); }
+.match-table-wrap { overflow-x: auto; }
+.match-table th[scope="row"] { font-weight: 500; color: var(--sq-text-2); width: 30%; }
+.match-stone { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--sq-success-bg); color: var(--sq-success); font-size: 14px; line-height: 1.5; }

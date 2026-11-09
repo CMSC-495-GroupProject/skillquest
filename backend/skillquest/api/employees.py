@@ -5,6 +5,7 @@ from skillquest.auth import ensure_can_read, ensure_is_self, login_required
 from skillquest.db import get_db
 from skillquest.errors import parse_json
 from skillquest.repositories.employees import EmployeeRepository
+from skillquest.services.matches import role_matches
 from skillquest.services.profile import ProfileService
 from skillquest.services.roadmap import RoadmapService, roadmap_json
 
@@ -52,6 +53,13 @@ def put_pace(employee_id: int):
     ensure_is_self(_employee(employee_id))
     body = parse_json(PaceBody)
     return jsonify(ProfileService(get_db()).set_pace(employee_id, body.hours_per_week))
+
+
+@bp.get("/employees/<int:employee_id>/role-matches")
+@login_required()
+def get_role_matches(employee_id: int):
+    ensure_can_read(_employee(employee_id))
+    return jsonify(role_matches(get_db(), employee_id))
 
 
 @bp.get("/employees/<int:employee_id>/roadmap")
