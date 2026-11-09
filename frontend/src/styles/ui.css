@@ -778,3 +778,22 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-si
 .match-table-wrap { overflow-x: auto; }
 .match-table th[scope="row"] { font-weight: 500; color: var(--sq-text-2); width: 30%; }
 .match-stone { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--sq-success-bg); color: var(--sq-success); font-size: 14px; line-height: 1.5; }
+
+/* ---------- skill evidence ---------- */
+.mark { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.mark--checked { background: var(--sq-success-bg); color: var(--sq-success); }
+.mark--confirmed { background: var(--sq-info-bg); color: var(--sq-info); }
+.mark--course { background: var(--sq-fill-2); color: var(--sq-ink); }
+.mark--import { background: var(--sq-fill-2); color: var(--sq-text-2); }
+.mark--self { background: transparent; color: var(--sq-text-2); border: 1px dashed var(--sq-need); }
+.mark--pending { background: var(--sq-warning-bg); color: var(--sq-warning); }
+.skill-view { grid-template-columns: minmax(0, 1fr) 110px minmax(150px, 230px) 112px; }
+.skill-view__src { justify-self: start; min-width: 0; }
+.skill-view__act { justify-self: end; }
+@media (max-width: 700px) { .skill-view { grid-template-columns: minmax(0, 1fr) 110px; } .skill-view__src, .skill-view__act { grid-column: span 1; } }
+.marks-legend { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.marks-legend li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--sq-text-2); }
+.checkin-quote { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--sq-fill); display: flex; flex-direction: column; gap: 3px; font-size: 15px; line-height: 1.45; }
+.confirm-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 12px 0; }
+.confirm-row__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 320px; }
+.confirm-row__suggest { display: flex; flex-direction: column; gap: 10px; flex: 1 1 320px; }

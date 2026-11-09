@@ -26,7 +26,7 @@ def test_roadmap_matches_recommendations(client, ana):
     assert body["target_role_id"] == 2 and body["recommendation_id"] == rec["recommendation_id"]
 
 
-def test_progress_awards_first_badge_and_raises_skills(client, ana, conn):
+def test_progress_awards_first_badge_and_asks_before_raising_skills(client, ana, conn):
     h, rec = ana
     first = rec["recommendations"][0]["training_id"]
     assert client.post("/api/employees/1/progress", headers=h,
@@ -36,10 +36,20 @@ def test_progress_awards_first_badge_and_raises_skills(client, ana, conn):
     assert done.status_code == 200 and body["badges_earned"] == ["First Course Complete"]
     assert body["progress_pct"] == round(100 / len(rec["recommendations"]), 1)
     taught = conn.execute("SELECT skill_id, raises_to FROM training_skills WHERE training_id = ?", (first,)).fetchall()
+
+    def level(skill_id):
+        row = conn.execute("SELECT proficiency FROM employee_skills WHERE employee_id = 1 AND skill_id = ?",
+                           (skill_id,)).fetchone()
+        return row[0] if row else 0
+
+    # Completing the course asks first; levels go up only when the employee says yes.
+    assert any(level(s) < to for s, to in taught)
+    checkins = client.get("/api/employees/1/checkins", headers=h).get_json()["checkins"]
+    assert [c["training_id"] for c in checkins] == [first] and checkins[0]["skills"][0]["statement"]
+    assert client.post(f"/api/employees/1/checkins/{first}", headers=h, json={"answer": "yes"}).status_code == 200
     for skill_id, raises_to in taught:
-        level = conn.execute("SELECT proficiency FROM employee_skills WHERE employee_id = 1 AND skill_id = ?",
-                             (skill_id,)).fetchone()[0]
-        assert level >= raises_to
+        assert level(skill_id) >= raises_to
+    assert client.get("/api/employees/1/checkins", headers=h).get_json()["checkins"] == []
     badges = client.get("/api/employees/1/badges", headers=h).get_json()["badges"]
     assert [b["name"] for b in badges] == ["First Course Complete"]
 

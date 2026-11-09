@@ -90,6 +90,29 @@ class EscalateBody(StrictModel):
         return _clean_text(v)
 
 
+class CheckinBody(StrictModel):
+    answer: Literal["yes", "not_yet"]
+
+
+class ConfirmationRequestBody(StrictModel):
+    skill_ids: Annotated[list[PositiveId], Field(min_length=1, max_length=30)]
+
+
+class ConfirmationResponseBody(StrictModel):
+    accept: bool
+
+
+class ConfirmationDecisionBody(StrictModel):
+    decision: Literal["confirm", "suggest"]
+    level: Level | None = None
+    note: Annotated[str | None, Field(max_length=500)] = None
+
+    @field_validator("note")
+    @classmethod
+    def strip_html(cls, v: str | None) -> str | None:
+        return _clean_text(v)
+
+
 class ResolveBody(StrictModel):
     decision: Literal["approve", "replace"]
     training_ids: Annotated[list[PositiveId], Field(max_length=10)] = []

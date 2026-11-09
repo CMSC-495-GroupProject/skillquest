@@ -10,6 +10,7 @@ import {
 import { IconArrowLeft, IconChevronDown, IconChevronUp, IconInbox, IconSearch, IconX } from "../ui/icons";
 import { initials } from "../ui/Shell";
 import { useToast } from "../ui/toast";
+import { ConfirmationQueue } from "./Evidence";
 import { GapChart, SourceNote } from "./Recommendations";
 import { shortDate } from "./shared";
 
@@ -102,6 +103,7 @@ export function ReviewQueue() {
           <Button size="sm" variant="secondary" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</Button>
         </div>
       ) : null}
+      <ConfirmationQueue />
     </Page>
   );
 }
