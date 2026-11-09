@@ -5,12 +5,14 @@ from skillquest.api.schemas import (
     ConfirmationDecisionBody,
     ConfirmationRequestBody,
     ConfirmationResponseBody,
+    QuickCheckBody,
 )
 from skillquest.auth import current_user, ensure_can_read, ensure_is_self, login_required
 from skillquest.db import get_db
 from skillquest.errors import parse_json
 from skillquest.repositories.employees import EmployeeRepository
 from skillquest.services.evidence import EvidenceService
+from skillquest.services.quickcheck import QuickCheckService
 
 bp = Blueprint("evidence", __name__)
 
@@ -56,6 +58,22 @@ def respond_to_suggestion(employee_id: int, confirmation_id: int):
     ensure_is_self(_employee(employee_id))
     body = parse_json(ConfirmationResponseBody)
     return jsonify(EvidenceService(get_db()).respond(employee_id, confirmation_id, body.accept))
+
+
+@bp.get("/employees/<int:employee_id>/quick-checks/<int:skill_id>")
+@login_required()
+def get_quick_check(employee_id: int, skill_id: int):
+    ensure_is_self(_employee(employee_id))
+    return jsonify(QuickCheckService(get_db()).questions(employee_id, skill_id))
+
+
+@bp.post("/employees/<int:employee_id>/quick-checks/<int:skill_id>")
+@login_required()
+def submit_quick_check(employee_id: int, skill_id: int):
+    ensure_is_self(_employee(employee_id))
+    body = parse_json(QuickCheckBody)
+    answers = {a.question_id: a.choice for a in body.answers}
+    return jsonify(QuickCheckService(get_db()).submit(employee_id, skill_id, answers))
 
 
 @bp.get("/confirmations")

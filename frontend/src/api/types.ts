@@ -23,6 +23,8 @@ export interface Skill {
   category: string;
   /** Can-do statements for levels 1 to 5. */
   levels: string[];
+  /** True when the skill has an optional quick check. */
+  quick_check?: boolean;
 }
 
 export interface RoleSummary {
@@ -233,4 +235,20 @@ export interface Confirmation {
   note: string | null;
   created_at: string;
   resolved_at: string | null;
+}
+
+export interface QuickCheck {
+  skill_id: number;
+  name: string;
+  claimed_level: number;
+  questions: { question_id: number; level: number; prompt: string; snippet: string | null; options: string[]; code: boolean }[];
+}
+
+export interface QuickCheckResult {
+  skill_id: number;
+  claimed_level: number;
+  result: "matched" | "higher" | "lower";
+  correct: number;
+  total: number;
+  course: { training_id: number; title: string; hours: number } | null;
 }

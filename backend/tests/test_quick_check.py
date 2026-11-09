@@ -1,0 +1,92 @@
+"""Optional quick check: three questions around the self-rating. A pass marks the level checked; a miss never
+lowers it."""
+import json
+
+from skillquest.services.quickcheck import levels_for
+
+MANAGER = "manager@skillquest.test"
+SQL, JAVA = 5, 4
+
+
+def _rate(client, h, skill_id, level):
+    client.post("/api/employees/1/assessment", headers=h,
+                json={"answers": [{"skill_id": skill_id, "proficiency": level}]})
+
+
+def _answers(conn, questions, wrong_levels=()):
+    keys = {r["id"]: r["answer"] for r in conn.execute("SELECT id, answer FROM check_questions")}
+    def choice(q):
+        key = keys[q["question_id"]]
+        return (key + 1) % 4 if q["level"] in wrong_levels else key
+    return {"answers": [{"question_id": q["question_id"], "choice": choice(q)} for q in questions]}
+
+
+def _sql(client, h):
+    return {s["name"]: s for s in client.get("/api/employees/1/profile", headers=h).get_json()["skills"]}["SQL"]
+
+
+def test_levels_around_the_claim():
+    assert levels_for(1) == [1, 2, 3] and levels_for(3) == [2, 3, 4] and levels_for(5) == [3, 4, 5]
+
+
+def test_data_analyst_skills_have_a_check(client, auth, conn):
+    skills = {s["name"]: s for s in client.get("/api/skills", headers=auth()).get_json()["skills"]}
+    for name in ("SQL", "Data Visualization", "Excel", "Statistics", "Python", "Stakeholder Communication"):
+        assert skills[name]["quick_check"]
+    assert not skills["Java"]["quick_check"]
+    assert conn.execute("SELECT COUNT(*) FROM check_questions").fetchone()[0] == 30
+    for row in conn.execute("SELECT options_json, answer FROM check_questions"):
+        assert len(json.loads(row["options_json"])) == 4 and 0 <= row["answer"] <= 3
+
+
+def test_questions_never_include_the_answers(client, auth):
+    h = auth()
+    _rate(client, h, SQL, 3)
+    body = client.get(f"/api/employees/1/quick-checks/{SQL}", headers=h).get_json()
+    assert body["claimed_level"] == 3 and [q["level"] for q in body["questions"]] == [2, 3, 4]
+    assert all("answer" not in q and len(q["options"]) == 4 for q in body["questions"])
+
+
+def test_a_pass_marks_the_level_checked(client, auth, conn):
+    h = auth()
+    _rate(client, h, SQL, 3)
+    questions = client.get(f"/api/employees/1/quick-checks/{SQL}", headers=h).get_json()["questions"]
+    resp = client.post(f"/api/employees/1/quick-checks/{SQL}", headers=h, json=_answers(conn, questions, [4]))
+    assert resp.get_json() | {"course": None} == {"skill_id": SQL, "claimed_level": 3, "result": "matched",
+                                                  "correct": 2, "total": 3, "course": None}
+    sql = _sql(client, h)
+    assert sql["proficiency"] == 3 and sql["checked_at"]
+    stored = dict(conn.execute("SELECT * FROM check_results").fetchone())
+    assert stored["result"] == "matched" and "answers" not in stored
+    # Answering the level above too says they may be higher, and still never changes the level.
+    again = client.post(f"/api/employees/1/quick-checks/{SQL}", headers=h, json=_answers(conn, questions))
+    assert again.get_json()["result"] == "higher" and _sql(client, h)["proficiency"] == 3
+    # A new level clears the check.
+    client.put("/api/employees/1/skills", headers=h, json={"skills": [{"skill_id": SQL, "proficiency": 4}]})
+    assert _sql(client, h)["checked_at"] is None
+
+
+def test_a_miss_never_lowers_the_level_and_suggests_a_course(client, auth, conn):
+    h = auth()
+    _rate(client, h, SQL, 3)
+    questions = client.get(f"/api/employees/1/quick-checks/{SQL}", headers=h).get_json()["questions"]
+    miss = _answers(conn, questions, [3])
+    body = client.post(f"/api/employees/1/quick-checks/{SQL}", headers=h, json=miss).get_json()
+    assert body["result"] == "lower" and body["correct"] == 2
+    assert body["course"]["title"] == "Intermediate SQL and Joins"
+    sql = _sql(client, h)
+    assert sql["proficiency"] == 3 and sql["checked_at"] is None
+
+
+def test_quick_check_rules(client, auth, conn):
+    h = auth()
+    assert client.get(f"/api/employees/1/quick-checks/{SQL}", headers=h).status_code == 400  # not rated yet
+    _rate(client, h, JAVA, 2)
+    assert client.get(f"/api/employees/1/quick-checks/{JAVA}", headers=h).status_code == 404  # no questions
+    _rate(client, h, SQL, 2)
+    questions = client.get(f"/api/employees/1/quick-checks/{SQL}", headers=h).get_json()["questions"]
+    wrong = {"answers": [{"question_id": q["question_id"] + 100, "choice": 0} for q in questions]}
+    assert client.post(f"/api/employees/1/quick-checks/{SQL}", headers=h, json=wrong).status_code == 400
+    assert client.post(f"/api/employees/1/quick-checks/{SQL}", headers=h,
+                       json={"answers": [{"question_id": 1, "choice": 0}]}).status_code == 400
+    assert client.get(f"/api/employees/1/quick-checks/{SQL}", headers=auth(MANAGER)).status_code == 403

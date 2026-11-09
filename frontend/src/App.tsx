@@ -5,6 +5,7 @@ import Catalog from "./pages/Catalog";
 import EmployeeHome from "./pages/Home";
 import Login from "./pages/Login";
 import Recommendations from "./pages/Recommendations";
+import QuickCheck from "./pages/QuickCheck";
 import { ReviewDetail, ReviewQueue } from "./pages/Reviews";
 import Roadmap from "./pages/Roadmap";
 import Assessment from "./pages/Assessment";
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="/catalog" element={<RequireRole roles={["employee", "manager", "admin"]}><Catalog /></RequireRole>} />
         <Route path="/assessment" element={<RequireRole roles={[...employee]}><Assessment /></RequireRole>} />
         <Route path="/profile" element={<RequireRole roles={[...employee]}><ProfilePage /></RequireRole>} />
+        <Route path="/quick-check/:skillId" element={<RequireRole roles={[...employee]}><QuickCheck /></RequireRole>} />
         <Route path="/recommendations" element={<RequireRole roles={[...employee]}><Recommendations /></RequireRole>} />
         <Route path="/roadmap" element={<RequireRole roles={[...employee]}><Roadmap /></RequireRole>} />
         <Route path="/badges" element={<Navigate to="/profile#achievements" replace />} />

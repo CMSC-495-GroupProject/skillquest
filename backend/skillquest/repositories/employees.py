@@ -90,6 +90,10 @@ class EmployeeRepository(Repository[EmployeeProfile]):
                                 (employee_id, skill_id)).fetchone()
         return row["proficiency"] if row else 0
 
+    def mark_checked(self, employee_id: int, skill_id: int) -> None:
+        self.conn.execute("UPDATE employee_skills SET checked_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') "
+                          "WHERE employee_id = ? AND skill_id = ?", (employee_id, skill_id))
+
     def confirm_skill(self, employee_id: int, skill_id: int, by: int) -> None:
         self.conn.execute("UPDATE employee_skills SET confirmed_by = ?, confirmed_at = strftime('%Y-%m-%dT%H:%M:%SZ', "
                           "'now') WHERE employee_id = ? AND skill_id = ?", (by, employee_id, skill_id))
