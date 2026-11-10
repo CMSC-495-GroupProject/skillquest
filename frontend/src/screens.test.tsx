@@ -1,10 +1,11 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { tokenStore } from "./api/client";
 import App from "./App";
+import LoginStage from "./pages/LoginStage";
 import { AuthProvider } from "./auth/AuthContext";
 import { ThemeProvider } from "./ui/theme";
 import { ToastProvider } from "./ui/toast";
@@ -232,5 +233,50 @@ describe("accessibility", () => {
     const { container } = renderAt("/login");
     await screen.findByRole("heading", { name: "Welcome back" });
     await noViolations(container);
+  });
+});
+
+function beat(container: HTMLElement): string | null {
+  return container.querySelector(".route-stage")!.getAttribute("data-beat");
+}
+
+describe("login stage", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("draws the path beat by beat, loops, and pauses", () => {
+    vi.useFakeTimers();
+    const { container } = render(<LoginStage />);
+    expect(beat(container)).toBe("0");
+    expect(container.querySelector(".route-stage__path")).not.toHaveClass("is-on");
+    act(() => { vi.advanceTimersByTime(600 * 2); });
+    expect(beat(container)).toBe("2");
+    expect(container.querySelector(".route-stage__path")).toHaveClass("is-on");
+    act(() => { vi.advanceTimersByTime(600 * 17); });
+    expect(beat(container)).toBe("0"); // 19 beats, then it starts again
+
+    fireEvent.click(screen.getByRole("button", { name: "Pause the animation" }));
+    act(() => { vi.advanceTimersByTime(600 * 5); });
+    expect(beat(container)).toBe("0");
+    fireEvent.click(screen.getByRole("button", { name: "Play the animation" }));
+    act(() => { vi.advanceTimersByTime(600); });
+    expect(beat(container)).toBe("1");
+  });
+
+  it("shows the finished picture without moving when reduced motion is on", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce"), media: q, addEventListener() {}, removeEventListener() {} }));
+    const { container } = render(<LoginStage />);
+    expect(beat(container)).toBe("14");
+    expect(container.querySelectorAll(".route-stage__in.is-on")).toHaveLength(4);
+    act(() => { vi.advanceTimersByTime(600 * 10); });
+    expect(beat(container)).toBe("14");
+    expect(screen.queryByRole("button", { name: /animation/ })).not.toBeInTheDocument();
+  });
+
+  it("is hidden from screen readers apart from its headline", () => {
+    const { container } = render(<LoginStage />);
+    expect(screen.getByRole("region", { name: "About SkillQuest" })).toHaveTextContent("Your next role.");
+    expect(container.querySelector(".route-stage")).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelector(".route-steps")).toHaveAttribute("aria-hidden", "true");
   });
 });

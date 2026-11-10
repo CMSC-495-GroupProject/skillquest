@@ -5,6 +5,7 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 ## [Unreleased]
 
 ### Changed
+- The login page's right half is a dark stage with a path to a role that draws itself, the cards that come with it, and the three steps of getting started. It loops, can be paused, pauses in a background tab and stays still for people who ask for reduced motion.
 - Getting started is goal first: new employees choose the role they want, then rate only the skills it needs, one at a time. Each level is a can-do statement ("I join several tables and use GROUP BY, subqueries and CTEs on my own") instead of a bare number, and people say how sure they are.
 - Recommendations are a preview. Nothing changes until the employee starts the path, and courses they already know can be skipped. A reviewer approving a path the employee has not started makes it their roadmap.
 - Finishing a course asks whether the person now has the level it teaches before raising any skill.
