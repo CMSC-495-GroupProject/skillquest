@@ -26,7 +26,7 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 - Path preview: each gap with the courses that close it, a route across the milestones, a weekly pace (2, 4 or 6 hours) and a ready-by date, also shown on Home and Roadmap. Home notes when someone falls behind their pace.
 - Evidence behind every level on the profile: self-rated (with how sure), from a course, from the HR record, checked or confirmed by the manager.
 - Employees can ask their manager to confirm self-rated levels; managers confirm or suggest another level from the Review queue.
-- Optional quick check: three questions around a self-rated level for the six Data Analyst skills. A pass marks the level as checked; a miss never lowers it.
+- Optional quick check: three questions around a self-rated level, for all 30 skills. A pass marks the level as checked; a miss never lowers it.
 - API: `POST /recommendations/{id}/start`, `PUT /employees/{id}/pace`, `GET /employees/{id}/role-matches`, check-ins, confirmations and quick checks. `GET /skills` returns each skill's level statements.
 - `GET /api/badges` badge catalog; roadmap items include `updated_at` and `completed_at`; profile skills include `category` and `source`; `/api/training` includes each course's description and skills.
 - Automated accessibility checks (axe) in the frontend tests.
