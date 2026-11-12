@@ -22,7 +22,7 @@ Open <http://127.0.0.1:5000> in a clean browser window. Have `docs/architecture.
 | 6:00 | Human in the loop (2 min) | Request **Project Manager**: Negotiation has no course, so the app suggests a review. Ask HR to review with a note. Log in as `manager@skillquest.test`, open the request, replace with three courses and a note. Log back in as Ana and show the roadmap now says the reviewer updated it |
 | 8:00 | Fallback and safety (1 min) | Explain the rule-based fallback (no key, timeout, or invalid output) and that the prompt never contains names or emails. Optionally restart with `SKILLQUEST_LLM=off` and show the rule-based notice |
 | 9:00 | Admin and evaluation (1.5 min) | Log in as `admin@skillquest.test`: CSV import with a file that has one bad row, prompt versions, audit table. Show `docs/evidence/prompt-evaluation-v1.txt`: top-3 accuracy and the fairness check |
-| 10:30 | Quality and metrics (2 min) | GitHub Actions run (lint, tests, coverage gate, type check, build, audits). Numbers: backend and frontend test counts, coverage, the 25-user load test (95th percentile 17 ms, 0 failures), model latency (median about 5.5 s, cached under 1 ms) |
+| 10:30 | Quality and metrics (2 min) | GitHub Actions run (lint, tests, coverage gate, type check, build, audits). Numbers: backend and frontend test counts, coverage, the 25-user load test (95th percentile 30 ms, 0 failures), model latency (median about 5.5 s, cached under 1 ms) |
 | 12:30 | Value and next steps (1.5 min) | Who benefits and how; known limits (SQLite and the 10,000-user path, synthetic data); next steps (PostgreSQL, SSO, real catalog) |
 
 ## Reset between takes
