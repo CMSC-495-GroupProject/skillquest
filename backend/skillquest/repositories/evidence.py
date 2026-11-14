@@ -75,3 +75,18 @@ class ConfirmationRepository:
         row = self.conn.execute("SELECT resolved_by FROM skill_confirmations WHERE id = ?",
                                 (confirmation_id,)).fetchone()
         return row["resolved_by"] if row else None
+
+
+class QuickCheckRepository:
+    """Outcomes of quick checks. Only the outcome is stored, never the answers."""
+
+    def __init__(self, conn: sqlite3.Connection):
+        self.conn = conn
+
+    def history(self, employee_id: int, limit: int) -> list[sqlite3.Row]:
+        """Most recent first; the id breaks ties between checks saved in the same second."""
+        return self.conn.execute(
+            "SELECT r.id, r.skill_id, s.name AS skill_name, r.claimed_level, r.result, r.created_at "
+            "FROM check_results r JOIN skills s ON s.id = r.skill_id "
+            "WHERE r.employee_id = ? ORDER BY r.created_at DESC, r.id DESC LIMIT ?",
+            (employee_id, limit)).fetchall()

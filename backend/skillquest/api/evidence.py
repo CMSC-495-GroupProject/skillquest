@@ -60,6 +60,13 @@ def respond_to_suggestion(employee_id: int, confirmation_id: int):
     return jsonify(EvidenceService(get_db()).respond(employee_id, confirmation_id, body.accept))
 
 
+@bp.get("/employees/<int:employee_id>/quick-checks")
+@login_required()
+def quick_check_history(employee_id: int):
+    ensure_can_read(_employee(employee_id))
+    return jsonify(checks=QuickCheckService(get_db()).history(employee_id))
+
+
 @bp.get("/employees/<int:employee_id>/quick-checks/<int:skill_id>")
 @login_required()
 def get_quick_check(employee_id: int, skill_id: int):

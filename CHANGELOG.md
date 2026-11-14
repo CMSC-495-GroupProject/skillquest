@@ -22,6 +22,7 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 - The reviewer's course picker lists courses that teach the employee's gaps first.
 
 ### Added
+- Quick-check history: `GET /employees/{id}/quick-checks` lists past outcomes (skill, level, result, date), newest first, for the employee and their manager.
 - Roles that fit you: every role ranked by the hours of courses needed and the skills already met, with filters for your career path and new directions, and up to three roles compared side by side.
 - Path preview: each gap with the courses that close it, a route across the milestones, a weekly pace (2, 4 or 6 hours) and a ready-by date, also shown on Home and Roadmap. Home notes when someone falls behind their pace.
 - Evidence behind every level on the profile: self-rated (with how sure), from a course, from the HR record, checked or confirmed by the manager.

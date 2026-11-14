@@ -90,3 +90,40 @@ def test_quick_check_rules(client, auth, conn):
     assert client.post(f"/api/employees/1/quick-checks/{SQL}", headers=h,
                        json={"answers": [{"question_id": 1, "choice": 0}]}).status_code == 400
     assert client.get(f"/api/employees/1/quick-checks/{SQL}", headers=auth(MANAGER)).status_code == 403
+
+
+def _take_check(client, h, conn, wrong_levels=()):
+    questions = client.get(f"/api/employees/1/quick-checks/{SQL}", headers=h).get_json()["questions"]
+    resp = client.post(f"/api/employees/1/quick-checks/{SQL}", headers=h,
+                       json=_answers(conn, questions, wrong_levels))
+    assert resp.status_code == 200
+    return resp.get_json()["result"]
+
+
+def test_history_lists_outcomes_newest_first(client, auth, conn):
+    h = auth()
+    assert client.get("/api/employees/1/quick-checks", headers=h).get_json() == {"checks": []}
+    _rate(client, h, SQL, 3)
+    assert _take_check(client, h, conn, wrong_levels=(3,)) == "lower"
+    assert _take_check(client, h, conn, wrong_levels=(4,)) == "matched"
+    checks = client.get("/api/employees/1/quick-checks", headers=h).get_json()["checks"]
+    assert [c["result"] for c in checks] == ["matched", "lower"]
+    assert checks[0]["skill_name"] == "SQL" and checks[0]["claimed_level"] == 3
+    assert set(checks[0]) == {"id", "skill_id", "skill_name", "claimed_level", "result", "created_at"}
+
+
+def test_history_is_capped(client, auth, conn, monkeypatch):
+    from skillquest.services import quickcheck
+    monkeypatch.setattr(quickcheck, "HISTORY_LIMIT", 2)
+    h = auth()
+    _rate(client, h, SQL, 3)
+    for _ in range(3):
+        _take_check(client, h, conn)
+    assert len(client.get("/api/employees/1/quick-checks", headers=h).get_json()["checks"]) == 2
+
+
+def test_history_access(client, auth):
+    assert client.get("/api/employees/1/quick-checks", headers=auth(MANAGER)).status_code == 200  # direct report
+    assert client.get("/api/employees/2/quick-checks", headers=auth()).status_code == 404  # someone else's
+    assert client.get("/api/employees/1/quick-checks", headers=auth("admin@skillquest.test")).status_code == 403
+    assert client.get("/api/employees/1/quick-checks").status_code == 401
