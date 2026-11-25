@@ -4,6 +4,19 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-25
+
+Final capstone release: everything since the alpha, with refreshed evidence.
+
+### Measured
+- Backend: 127 tests passed, 98% line coverage (48 of 2,061 statements missed); services and AI 98% against a 70% gate
+- Frontend: 37 tests passed, including automated accessibility checks; strict type check and production build pass
+- 25 concurrent users, including role matches and quick checks: 1,515 requests, 0 failures, median 13 ms, 95th percentile 30 ms
+- Model ranking latency unchanged: median 5.48 s uncached, under 1 ms cached; prompt v1 top-3 accuracy 100% with the fairness check passed
+
+### Removed
+- The video demo script (`docs/demo-script.md`); the recorded presentation replaces it
+
 ### Changed
 - The login page's right half is a dark stage with a path to a role that draws itself, the cards that come with it, and the three steps of getting started. It loops, can be paused, pauses in a background tab and stays still for people who ask for reduced motion.
 - Getting started is goal first: new employees choose the role they want, then rate only the skills it needs, one at a time. Each level is a can-do statement ("I join several tables and use GROUP BY, subqueries and CTEs on my own") instead of a bare number, and people say how sure they are.
@@ -22,11 +35,12 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 - The reviewer's course picker lists courses that teach the employee's gaps first.
 
 ### Added
+- Quick-check history: `GET /employees/{id}/quick-checks` lists past outcomes (skill, level, result, date), newest first, for the employee and their manager.
 - Roles that fit you: every role ranked by the hours of courses needed and the skills already met, with filters for your career path and new directions, and up to three roles compared side by side.
 - Path preview: each gap with the courses that close it, a route across the milestones, a weekly pace (2, 4 or 6 hours) and a ready-by date, also shown on Home and Roadmap. Home notes when someone falls behind their pace.
 - Evidence behind every level on the profile: self-rated (with how sure), from a course, from the HR record, checked or confirmed by the manager.
 - Employees can ask their manager to confirm self-rated levels; managers confirm or suggest another level from the Review queue.
-- Optional quick check: three questions around a self-rated level for the six Data Analyst skills. A pass marks the level as checked; a miss never lowers it.
+- Optional quick check: three questions around a self-rated level, for all 30 skills. A pass marks the level as checked; a miss never lowers it.
 - API: `POST /recommendations/{id}/start`, `PUT /employees/{id}/pace`, `GET /employees/{id}/role-matches`, check-ins, confirmations and quick checks. `GET /skills` returns each skill's level statements.
 - `GET /api/badges` badge catalog; roadmap items include `updated_at` and `completed_at`; profile skills include `category` and `source`; `/api/training` includes each course's description and skills.
 - Automated accessibility checks (axe) in the frontend tests.

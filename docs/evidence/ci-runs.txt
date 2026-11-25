@@ -1,0 +1,64 @@
+GitHub Actions run history for CMSC-495-GroupProject/skillquest
+Exported with: gh run list --limit 200   (2026-11-25)
+
+failure: 2 runs
+success: 55 runs
+
+Result     Workflow  Event          Branch or tag                      Started (UTC)
+success    CI        pull_request   quick-check-history                2026-11-14T15:55:09Z
+success    CI        pull_request   quick-checks-and-evidence          2026-11-12T01:55:08Z
+success    CI        push           main                               2026-11-10T13:29:15Z
+success    CI        pull_request   login-route-stage                  2026-11-10T13:27:16Z
+success    CI        push           main                               2026-11-09T23:17:07Z
+success    CI        pull_request   93-learning-path-docs              2026-11-09T23:15:18Z
+success    CI        push           main                               2026-11-09T23:04:47Z
+success    CI        pull_request   92-quick-check                     2026-11-09T23:03:15Z
+success    CI        push           main                               2026-11-09T22:58:50Z
+success    CI        pull_request   89-skill-evidence                  2026-11-09T22:57:04Z
+success    CI        push           main                               2026-11-09T22:47:36Z
+success    CI        pull_request   87-role-matches                    2026-11-09T22:46:59Z
+success    CI        push           main                               2026-11-09T22:44:44Z
+success    CI        pull_request   84-path-preview                    2026-11-09T22:43:05Z
+success    CI        push           main                               2026-11-09T22:35:14Z
+success    CI        pull_request   81-goal-first-assessment           2026-11-09T22:33:31Z
+success    CI        push           main                               2026-11-08T22:09:03Z
+success    CI        pull_request   catalog-preview-featured           2026-11-08T21:43:51Z
+success    CI        pull_request   catalog-preview-featured           2026-11-08T21:07:41Z
+success    CI        pull_request   catalog-preview-featured           2026-11-08T20:34:37Z
+success    CI        pull_request   catalog-preview-featured           2026-11-08T19:54:05Z
+success    CI        pull_request   catalog-preview-featured           2026-11-08T19:35:03Z
+success    CI        pull_request   catalog-preview-featured           2026-11-08T19:22:57Z
+success    CI        push           main                               2026-11-08T19:04:51Z
+success    CI        pull_request   feature/ui-reviewer                2026-11-08T19:04:47Z
+success    CI        pull_request   feature/ui-reviewer                2026-11-08T19:02:40Z
+success    CI        push           main                               2026-11-08T19:02:11Z
+success    CI        pull_request   feature/ui-profile                 2026-11-08T19:00:41Z
+success    CI        push           main                               2026-11-08T19:00:03Z
+success    CI        pull_request   feature/ui-catalog                 2026-11-08T18:56:49Z
+success    CI        push           main                               2026-11-08T18:56:13Z
+success    CI        pull_request   feature/ui-compact                 2026-11-08T18:53:52Z
+success    CI        push           main                               2026-11-08T18:36:47Z
+success    CI        pull_request   feature/ui-docs                    2026-11-08T18:35:38Z
+success    CI        push           main                               2026-11-08T18:33:02Z
+success    CI        pull_request   feature/ui-employee-screens        2026-11-08T18:31:46Z
+success    CI        push           main                               2026-11-08T18:24:54Z
+success    CI        pull_request   feature/ui-foundation              2026-11-08T18:20:58Z
+success    Release   push           v0.1.0-alpha                       2026-11-08T17:38:51Z
+success    CI        push           main                               2026-11-08T17:38:48Z
+success    CI        pull_request   feature/docs-release               2026-11-08T17:37:46Z
+success    CI        push           main                               2026-11-08T17:32:18Z
+success    CI        pull_request   feature/hardening                  2026-11-08T17:26:28Z
+success    CI        push           main                               2026-11-08T17:26:00Z
+success    CI        pull_request   feature/frontend                   2026-11-08T17:19:59Z
+success    CI        push           main                               2026-11-08T17:19:31Z
+success    CI        pull_request   feature/escalation-import-evaluation 2026-11-08T17:09:16Z
+success    CI        push           main                               2026-11-08T17:08:49Z
+success    CI        pull_request   feature/roadmap-badges-feedback    2026-11-08T17:02:26Z
+success    CI        push           main                               2026-11-08T17:02:02Z
+success    CI        pull_request   feature/ai-recommendations         2026-11-08T17:00:25Z
+success    CI        push           main                               2026-11-08T17:00:04Z
+success    CI        pull_request   feature/accounts-profile           2026-11-08T16:59:01Z
+failure    CI        pull_request   feature/accounts-profile           2026-11-08T16:53:50Z
+success    CI        push           main                               2026-11-08T16:53:23Z
+success    CI        pull_request   feature/foundation                 2026-11-08T16:52:14Z
+failure    CI        push           feature/foundation                 2026-11-08T16:48:33Z

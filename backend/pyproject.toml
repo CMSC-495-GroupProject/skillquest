@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "skillquest"
-version = "0.1.0"
+version = "1.0.0"
 description = "Personalized learning roadmaps that close employee skill gaps for a target role."
 requires-python = ">=3.11"
 dependencies = [
