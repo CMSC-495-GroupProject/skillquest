@@ -10,6 +10,9 @@ from skillquest.db import transaction
 from skillquest.errors import NotFoundError, ValidationError
 from skillquest.repositories.catalog import TrainingRepository
 from skillquest.repositories.employees import EmployeeRepository
+from skillquest.repositories.evidence import QuickCheckRepository
+
+HISTORY_LIMIT = 50
 
 
 def levels_for(claimed: int) -> list[int]:
@@ -34,6 +37,10 @@ class QuickCheckService:
         if len(rows) != len(levels):
             raise NotFoundError("There is no quick check for this skill yet.")
         return claimed, rows
+
+    def history(self, employee_id: int) -> list[dict]:
+        """Past outcomes, newest first, capped at HISTORY_LIMIT."""
+        return [dict(r) for r in QuickCheckRepository(self.conn).history(employee_id, HISTORY_LIMIT)]
 
     def questions(self, employee_id: int, skill_id: int) -> dict:
         claimed, rows = self._setup(employee_id, skill_id)
