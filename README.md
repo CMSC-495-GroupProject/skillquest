@@ -83,13 +83,25 @@ API documentation: [docs/api/openapi.yaml](docs/api/openapi.yaml), rendered at <
 
 | Check | Where | Result |
 |---|---|---|
-| Continuous integration | `.github/workflows/ci.yml` on every pull request | ruff, pytest with a 70% coverage gate on services and AI, strict TypeScript check, frontend tests and build, pip-audit and npm audit |
-| Releases | `.github/workflows/release.yml` on version tags | Tests, build, packaged app published as a GitHub Release |
+| Continuous integration | `.github/workflows/ci.yml` on every pull request | ruff, pytest with a 70% coverage gate on services and AI, strict TypeScript check, frontend tests and build, pip-audit and npm audit. Run history: `docs/evidence/ci-runs.txt` |
+| Tests | `docs/evidence/coverage.txt` | 127 backend tests, 98% line coverage (services and AI 98%); 37 frontend tests including accessibility checks |
+| Releases | `.github/workflows/release.yml` on version tags | Tests, build, packaged app published as a [GitHub Release](https://github.com/CMSC-495-GroupProject/skillquest/releases) |
+| Deployment | [Running app, API docs](#deployment-evidence) | The packaged app runs from documented commands; screenshots below |
 | AI accuracy | `docs/evidence/prompt-evaluation-v1.txt` | Top-3 accuracy on 15 hand-labeled profiles (target 80%) |
 | Fairness | `flask fairness-check` | Identical profiles get identical, repeatable results; no personal data in prompts |
 | Performance | `docs/evidence/load_stats.csv` | 25 concurrent users, including role matches and quick checks: 95th percentile 30 ms, 0 failures |
 | Model latency | `docs/evidence/llm-latency.txt` | Median 5.5 s uncached, under 1 ms cached; 10 s fallback limit |
 | Security | `docs/security/threat-model.md` | STRIDE threats mapped to mitigations and tests |
+
+### Deployment evidence
+
+Every pull request runs the CI pipeline; a version tag runs the release pipeline, which tests, builds and publishes the packaged app on the [Releases](https://github.com/CMSC-495-GroupProject/skillquest/releases) page. The full run history is in [docs/evidence/ci-runs.txt](docs/evidence/ci-runs.txt).
+
+The deployed app serves its API documentation at `/api/docs`:
+
+![SkillQuest API documentation served by the running app](docs/images/16-deployed-api-docs.png)
+
+Screenshots of every screen of the running app are in the [user manual](docs/user-manual.md).
 
 ## Documentation
 
@@ -99,7 +111,6 @@ API documentation: [docs/api/openapi.yaml](docs/api/openapi.yaml), rendered at <
 - [API (OpenAPI)](docs/api/openapi.yaml)
 - Architecture decision records: [LLM ranking](docs/adr/0001-hosted-llm-ranking.md), [modular monolith](docs/adr/0002-modular-monolith.md), [SQLite](docs/adr/0003-sqlite.md), [recommendation timeout](docs/adr/0004-recommendation-timeout.md)
 - [Threat model](docs/security/threat-model.md)
-- [Demo script](docs/demo-script.md)
 - [Changelog](CHANGELOG.md)
 
 ## Project structure

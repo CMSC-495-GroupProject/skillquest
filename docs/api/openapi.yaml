@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SkillQuest API
-  version: 0.1.0
+  version: 1.0.0
   summary: Personalized learning roadmaps that close employee skill gaps for a target role.
   description: |
     REST API for SkillQuest. All paths below are relative to the `/api` prefix.

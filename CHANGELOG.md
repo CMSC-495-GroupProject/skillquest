@@ -4,6 +4,19 @@ All notable changes to SkillQuest. Versions follow [Semantic Versioning](https:/
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-25
+
+Final capstone release: everything since the alpha, with refreshed evidence.
+
+### Measured
+- Backend: 127 tests passed, 98% line coverage (48 of 2,061 statements missed); services and AI 98% against a 70% gate
+- Frontend: 37 tests passed, including automated accessibility checks; strict type check and production build pass
+- 25 concurrent users, including role matches and quick checks: 1,515 requests, 0 failures, median 13 ms, 95th percentile 30 ms
+- Model ranking latency unchanged: median 5.48 s uncached, under 1 ms cached; prompt v1 top-3 accuracy 100% with the fairness check passed
+
+### Removed
+- The video demo script (`docs/demo-script.md`); the recorded presentation replaces it
+
 ### Changed
 - The login page's right half is a dark stage with a path to a role that draws itself, the cards that come with it, and the three steps of getting started. It loops, can be paused, pauses in a background tab and stays still for people who ask for reduced motion.
 - Getting started is goal first: new employees choose the role they want, then rate only the skills it needs, one at a time. Each level is a can-do statement ("I join several tables and use GROUP BY, subqueries and CTEs on my own") instead of a bare number, and people say how sure they are.

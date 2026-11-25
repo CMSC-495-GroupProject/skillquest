@@ -10,7 +10,7 @@ The System Design Specification said the recommender falls back to rule-based ra
 ## Decision
 
 - The model call has a 10-second timeout (`SKILLQUEST_LLM_TIMEOUT`) with no retries, then falls back to rule-based ranking and still returns 200.
-- Every other endpoint keeps the 2-second target (95th percentile measured at 17 ms).
+- Every other endpoint keeps the 2-second target (95th percentile measured at 17 ms; 30 ms in the 2026-11-11 run that added role matches and quick checks).
 - Rankings are cached by input, so repeat requests for the same gaps return in under a millisecond.
 - The UI shows a loading message saying ranking can take up to 10 seconds.
 

@@ -1,4 +1,4 @@
-pytest --cov=skillquest   (2026-11-11, 124 tests passed)
+pytest --cov=skillquest   (2026-11-25, 127 tests passed)
 =============================== tests coverage ================================
 ______________ coverage: platform win32, python 3.12.10-final-0 _______________
 Name                                     Stmts   Miss  Cover   Missing
@@ -24,12 +24,11 @@ skillquest\services\profile.py              43      1    98%   19
 skillquest\services\recommendations.py     106      1    99%   135
 skillquest\services\roadmap.py              74      2    97%   29, 91
 ----------------------------------------------------------------------
-TOTAL                                     2047     48    98%
-
+TOTAL                                     2061     48    98%
 24 files skipped due to complete coverage.
 
 Services and AI gate (target 70%):
-TOTAL                                      863     19    98%
+TOTAL                                      867     19    98%
 
 Frontend (npm test):
  Test Files  3 passed (3)
