@@ -112,7 +112,7 @@ Select **Edit skills**, then **Change** next to a skill to pick a different sent
 
 ### 7. Quick check (optional)
 
-For SQL, Data Visualization, Excel, Statistics, Python and Stakeholder Communication, **Quick check** asks three questions, one at a time: one just below your level, one at it and one just above. It takes about two minutes.
+For every skill, **Quick check** asks three questions, one at a time: one just below your level, one at it and one just above. It takes about two minutes.
 
 - If you answer the questions at and below your level, the level is marked **Checked**. If you also answer the one above, SkillQuest says you may want to raise it.
 - If not, nothing changes: your level stays as it is, and SkillQuest suggests the shortest course for that level. You decide what to do.

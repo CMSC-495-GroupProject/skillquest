@@ -2,6 +2,8 @@
 lowers it."""
 import json
 
+from skillquest.seed import SKILLS
+from skillquest.seed_questions import QUESTIONS
 from skillquest.services.quickcheck import levels_for
 
 MANAGER = "manager@skillquest.test"
@@ -29,14 +31,23 @@ def test_levels_around_the_claim():
     assert levels_for(1) == [1, 2, 3] and levels_for(3) == [2, 3, 4] and levels_for(5) == [3, 4, 5]
 
 
-def test_data_analyst_skills_have_a_check(client, auth, conn):
-    skills = {s["name"]: s for s in client.get("/api/skills", headers=auth()).get_json()["skills"]}
-    for name in ("SQL", "Data Visualization", "Excel", "Statistics", "Python", "Stakeholder Communication"):
-        assert skills[name]["quick_check"]
-    assert not skills["Java"]["quick_check"]
-    assert conn.execute("SELECT COUNT(*) FROM check_questions").fetchone()[0] == 30
+def test_every_skill_has_a_check(client, auth, conn):
+    skills = client.get("/api/skills", headers=auth()).get_json()["skills"]
+    assert len(skills) == len(SKILLS) and all(s["quick_check"] for s in skills)
+    assert set(QUESTIONS) == {name for name, _ in SKILLS}
+    assert conn.execute("SELECT COUNT(*) FROM check_questions").fetchone()[0] == 5 * len(SKILLS)
+    per_skill = conn.execute("SELECT skill_id, GROUP_CONCAT(level) AS levels FROM check_questions "
+                             "GROUP BY skill_id").fetchall()
+    assert all(sorted(map(int, r["levels"].split(","))) == [1, 2, 3, 4, 5] for r in per_skill)
     for row in conn.execute("SELECT options_json, answer FROM check_questions"):
-        assert len(json.loads(row["options_json"])) == 4 and 0 <= row["answer"] <= 3
+        options = json.loads(row["options_json"])
+        assert len(options) == 4 and len(set(options)) == 4 and 0 <= row["answer"] <= 3
+
+
+def test_right_answers_are_spread_across_positions():
+    """No skill keeps its right answer in the same place every time, so position never gives it away."""
+    for name, questions in QUESTIONS.items():
+        assert len({q[3] for q in questions}) >= 2, name
 
 
 def test_questions_never_include_the_answers(client, auth):
@@ -81,6 +92,8 @@ def test_a_miss_never_lowers_the_level_and_suggests_a_course(client, auth, conn)
 def test_quick_check_rules(client, auth, conn):
     h = auth()
     assert client.get(f"/api/employees/1/quick-checks/{SQL}", headers=h).status_code == 400  # not rated yet
+    conn.execute("DELETE FROM check_questions WHERE skill_id = ?", (JAVA,))
+    conn.commit()
     _rate(client, h, JAVA, 2)
     assert client.get(f"/api/employees/1/quick-checks/{JAVA}", headers=h).status_code == 404  # no questions
     _rate(client, h, SQL, 2)

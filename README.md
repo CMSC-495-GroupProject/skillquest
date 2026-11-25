@@ -87,7 +87,7 @@ API documentation: [docs/api/openapi.yaml](docs/api/openapi.yaml), rendered at <
 | Releases | `.github/workflows/release.yml` on version tags | Tests, build, packaged app published as a GitHub Release |
 | AI accuracy | `docs/evidence/prompt-evaluation-v1.txt` | Top-3 accuracy on 15 hand-labeled profiles (target 80%) |
 | Fairness | `flask fairness-check` | Identical profiles get identical, repeatable results; no personal data in prompts |
-| Performance | `docs/evidence/load_stats.csv` | 25 concurrent users: 95th percentile 17 ms, 0 failures |
+| Performance | `docs/evidence/load_stats.csv` | 25 concurrent users, including role matches and quick checks: 95th percentile 30 ms, 0 failures |
 | Model latency | `docs/evidence/llm-latency.txt` | Median 5.5 s uncached, under 1 ms cached; 10 s fallback limit |
 | Security | `docs/security/threat-model.md` | STRIDE threats mapped to mitigations and tests |
 
